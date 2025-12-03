@@ -82,6 +82,52 @@ function ChatWithPDF({ userEmail, onLogout }) {
     setAsking(false);
   };
 
+  const handleExportPDF = async () => {
+    try {
+      // Convert blob URL to base64
+      let pdfBase64 = null;
+      if (pdfUrl) {
+        try {
+          const response = await fetch(pdfUrl);
+          const blob = await response.blob();
+          const reader = new FileReader();
+          pdfBase64 = await new Promise((resolve) => {
+            reader.onloadend = () => {
+              resolve(reader.result.split(',')[1]); // Get base64 part
+            };
+            reader.readAsDataURL(blob);
+          });
+        } catch (e) {
+          console.log('Could not fetch PDF for export:', e);
+        }
+      }
+
+      const formData = new FormData();
+      formData.append('session_id', sessionId);
+      formData.append('messages', JSON.stringify(messages));
+      if (pdfBase64) {
+        formData.append('pdf_base64', pdfBase64);
+      }
+      
+      const res = await axios.post('http://localhost:8000/export_chat_pdf', formData, {
+        responseType: 'blob'
+      });
+      
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `chat_export_${sessionId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting PDF:', err);
+      alert('Failed to export PDF');
+    }
+  };
+
   return (
     <div className="chat-pdf-layout">
       <div className="chat-pdf-header-wrapper">
@@ -123,6 +169,9 @@ function ChatWithPDF({ userEmail, onLogout }) {
           />
           <button onClick={() => handleAsk(question)} disabled={asking || !question}>
             {asking ? "Asking..." : "Send"}
+          </button>
+          <button onClick={handleExportPDF} className="export-btn" title="Export chat as PDF">
+            ⬇️
           </button>
         </div>
       </div>

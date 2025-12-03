@@ -1,5 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 import fitz  # PyMuPDF
 from langchain_core.documents import Document
@@ -20,6 +20,13 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import psycopg2
 import secrets
+import json
+from reportlab.lib.pagesizes import letter, A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle
+from reportlab.lib.units import inch
+from reportlab.lib import colors
+from reportlab.lib.colors import HexColor
 
 app = FastAPI()
 
@@ -366,7 +373,8 @@ async def upload_pdf(file: UploadFile = File(...), session_id: str = Form(...)):
     pdf_sessions[session_id] = {
         "vector_store": vector_store,
         "image_data_store": image_data_store,
-        "all_docs": all_docs
+        "all_docs": all_docs,
+        "pdf_bytes": contents  # Store original PDF bytes
     }
     return JSONResponse({"status": "success"})
 
@@ -467,3 +475,129 @@ async def ask_question(session_id: str = Form(...), question: str = Form(...), e
 @app.get("/")
 def root():
     return {"status": "API running"}
+
+@app.post("/export_chat_pdf")
+async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...), pdf_base64: str = Form(None)):
+    """Export original PDF pages followed by Q&A in a single PDF"""
+    try:
+        # Parse messages
+        chat_messages = json.loads(messages)
+        
+        # Get original PDF from session
+        session = pdf_sessions.get(session_id)
+        pdf_bytes = None
+        if session and "pdf_bytes" in session:
+            pdf_bytes = session["pdf_bytes"]
+        
+        # Create output PDF
+        output_pdf = fitz.open()
+        
+        # Add original PDF pages if available
+        if pdf_bytes:
+            original_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            output_pdf.insert_pdf(original_doc)
+            original_doc.close()
+            
+            # Add a page break and Q&A section header
+            output_pdf.new_page(pno=-1, width=612, height=792)  # Letter size
+        
+        # Now add Q&A content using reportlab
+        qa_buffer = io.BytesIO()
+        doc = SimpleDocTemplate(qa_buffer, pagesize=letter,
+                                rightMargin=0.5*inch, leftMargin=0.5*inch,
+                                topMargin=0.5*inch, bottomMargin=0.5*inch)
+        
+        story = []
+        styles = getSampleStyleSheet()
+        
+        # Custom styles
+        section_style = ParagraphStyle(
+            'SectionTitle',
+            parent=styles['Heading2'],
+            fontSize=14,
+            textColor=HexColor('#1e1f1f'),
+            spaceAfter=12,
+            spaceBefore=12,
+            fontName='Helvetica-Bold',
+            borderColor=HexColor('#3b82f6'),
+            borderWidth=2,
+            borderPadding=10
+        )
+        
+        question_label_style = ParagraphStyle(
+            'QuestionLabel',
+            parent=styles['Normal'],
+            fontSize=10,
+            textColor=HexColor('#fff'),
+            fontName='Helvetica-Bold',
+            backgroundColor=HexColor('#3b82f6'),
+            borderPadding=6
+        )
+        
+        answer_label_style = ParagraphStyle(
+            'AnswerLabel',
+            parent=styles['Normal'],
+            fontSize=10,
+            textColor=HexColor('#fff'),
+            fontName='Helvetica-Bold',
+            backgroundColor=HexColor('#10b981'),
+            borderPadding=6
+        )
+        
+        content_style = ParagraphStyle(
+            'Content',
+            parent=styles['Normal'],
+            fontSize=9,
+            spaceAfter=10,
+            leftIndent=0,
+            leading=12
+        )
+        
+        # Add Q&A section header
+        story.append(Paragraph("💬 Questions & Answers", section_style))
+        story.append(Spacer(1, 0.15*inch))
+        
+        # Add chat messages
+        for idx, msg in enumerate(chat_messages, 1):
+            if msg['sender'] == 'user':
+                # Question label
+                story.append(Paragraph('<b>Q:</b>', question_label_style))
+                story.append(Spacer(1, 0.08*inch))
+                # Question text
+                story.append(Paragraph(msg['text'], content_style))
+            else:
+                # Answer label
+                story.append(Paragraph('<b>A:</b>', answer_label_style))
+                story.append(Spacer(1, 0.08*inch))
+                # Answer text
+                story.append(Paragraph(msg['text'], content_style))
+            
+            story.append(Spacer(1, 0.2*inch))
+        
+        # Build reportlab PDF
+        doc.build(story)
+        qa_buffer.seek(0)
+        
+        # Merge reportlab PDF with original PDF
+        qa_doc = fitz.open(stream=qa_buffer.read(), filetype="pdf")
+        output_pdf.insert_pdf(qa_doc)
+        qa_doc.close()
+        
+        # Save to bytes
+        output_buffer = io.BytesIO()
+        output_pdf.save(output_buffer)
+        output_pdf.close()
+        output_buffer.seek(0)
+        
+        # Return as streaming response
+        return StreamingResponse(
+            iter([output_buffer.getvalue()]),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename=chat_export_{session_id}.pdf"}
+        )
+    
+    except Exception as e:
+        print(f"Export error: {e}")
+        import traceback
+        traceback.print_exc()
+        return JSONResponse({"error": str(e)}, status_code=500)
