@@ -225,6 +225,18 @@
   padding: 10px 24px;
   font-size: 1rem;
   cursor: pointer;
+  margin-left: 8px;
+}
+
+.chat-box button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.export-btn {
+  background: #10b981 !important;
+  padding: 10px 16px !important;
+  font-size: 1.2rem !important;
 }
 
 /* Responsive answer box */
