@@ -62,13 +62,21 @@
 
 /* Full height, responsive two-column layout */
 /* Layout with top bar */
+.chat-with-sidebar {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
 .chat-pdf-layout {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  width: 100vw;
+  width: 100%;
   overflow: hidden;
   background: #f5f7fa;
+  flex: 1;
 }
 
 .chat-pdf-header-wrapper {
