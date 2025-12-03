@@ -1,0 +1,211 @@
+/* Account button on top right */
+.chat-pdf-accountbtn {
+  position: absolute;
+  right: 45px;
+  top: 8px;
+  background: #f3f4f6;
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+  color: #222;
+  cursor: pointer;
+  transition: background 0.2s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.chat-pdf-accountbtn:hover {
+  background: #e0e7ef;
+}
+/* Top bar for chat with PDF */
+/* Top bar for chat with PDF, left aligned */
+/* Top bar for chat with PDF, back button at extreme left */
+.chat-pdf-topbar {
+  width: 100vw;
+  height: 56px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  padding-left: 0;
+  padding-right: 24px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+}
+
+/* Back button at extreme left */
+/* Reload button at extreme left */
+.chat-pdf-reloadbtn {
+  background: #f3f4f6;
+  border: none;
+  border-radius: 8px;
+  font-size: 2rem;
+  color: #222;
+  cursor: pointer;
+  padding: 4px 16px;
+  margin-left: 8px;
+  margin-right: 18px;
+  transition: background 0.2s;
+}
+.chat-pdf-reloadbtn:hover {
+  background: #e0e7ef;
+}
+
+.chat-pdf-title {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #222;
+}
+
+/* Full height, responsive two-column layout */
+/* Layout with top bar */
+.chat-pdf-layout {
+  display: flex;
+  height: 100vh;
+  background: #f5f7fa;
+  width: 100vw;
+  overflow: hidden;
+  flex-direction: row;
+  padding-top: 56px;
+
+
+/* Make PDF section larger */
+.chat-pdf-left {
+  flex: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  padding: 0;
+  min-width: 0;
+  height: 100vh;
+}
+
+/* Make chat section smaller */
+.chat-pdf-right {
+  flex: 0.8;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  background: #fff;
+  padding: 48px 32px 32px 32px;
+  box-shadow: -2px 0 8px rgba(0,0,0,0.04);
+  min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+/* Responsive chat suggestions */
+.chat-suggested {
+  margin-bottom: 32px;
+  background: #eef3fc;
+  border-radius: 12px;
+  padding: 18px 24px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chat-suggested-title {
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #3b82f6;
+}
+
+.chat-suggested-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+
+.chat-suggested-question button {
+  background: #3b82f6;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* Responsive chat box */
+.chat-box {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24px;
+  width: 100%;
+}
+
+/* Responsive input */
+.chat-box input {
+  flex: 1;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  font-size: 1rem;
+  margin-right: 12px;
+  min-width: 0;
+}
+
+.chat-box button {
+  background: #3b82f6;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 24px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* Responsive answer box */
+/* Chat answer box scrolls if content is long */
+.chat-answer {
+  background: #f3f4f6;
+  border-radius: 10px;
+  padding: 18px 20px;
+  font-size: 1.1rem;
+  color: #222;
+  max-width: 100%;
+  box-sizing: border-box;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+}
+/* Make PDF preview fit left column */
+/* Make PDF preview fill left column and scale responsively */
+/* Make PDF preview a bit smaller for better fit */
+/* PDF preview fills left column completely */
+/* PDF preview fills left column, scroll only if needed */
+/* PDF preview fills left column, scrolls from top to bottom */
+.chat-pdf-left .pdf-preview-container {
+  width: 100%;
+  height: 90vh;
+  margin: 0;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.pdf-preview-container .react-pdf__Page {
+  display: flex;
+  justify-content: center;
+}
+
+/* PDF canvas fills container */
+/* PDF canvas fits container, no extra scroll */
+/* PDF canvas fits container, scrolls vertically */
+.react-pdf__Page__canvas {
+  width: 95% !important;
+  height: auto !important;
+  max-height: 85vh !important;
+  object-fit: contain;
+}
