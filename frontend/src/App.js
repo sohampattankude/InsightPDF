@@ -166,7 +166,7 @@ const handlePdfChange = (input) => {
       />
       <Route
         path="/chat"
-        element={<ChatWithPDF userEmail={userEmail} />}
+        element={<ChatWithPDF userEmail={userEmail} onLogout={handleLogout} />}
       />
       <Route
         path="/pricing"

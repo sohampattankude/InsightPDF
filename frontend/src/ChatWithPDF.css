@@ -21,10 +21,9 @@
   background: #e0e7ef;
 }
 /* Top bar for chat with PDF */
-/* Top bar for chat with PDF, left aligned */
-/* Top bar for chat with PDF, back button at extreme left */
 .chat-pdf-topbar {
-  width: 100vw;
+  grid-area: header;
+  width: 100%;
   height: 56px;
   background: #fff;
   display: flex;
@@ -33,10 +32,8 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.07);
   padding-left: 0;
   padding-right: 24px;
-  position: fixed;
-  top: 0;
-  left: 0;
   z-index: 10;
+  position: relative;
 }
 
 /* Back button at extreme left */
@@ -67,48 +64,62 @@
 /* Layout with top bar */
 .chat-pdf-layout {
   display: flex;
+  flex-direction: column;
   height: 100vh;
-  background: #f5f7fa;
   width: 100vw;
   overflow: hidden;
-  flex-direction: row;
-  padding-top: 56px;
+  background: #f5f7fa;
+}
 
+.chat-pdf-header-wrapper {
+  flex: 0 0 auto;
+  z-index: 10;
+}
+
+.chat-pdf-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
 
 /* Make PDF section larger */
 .chat-pdf-left {
   flex: 1.5;
+  height: 100%;
+  overflow: hidden;
+  background: #f5f7fa;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
   padding: 0;
   min-width: 0;
-  height: 100vh;
 }
 
 /* Make chat section smaller */
 .chat-pdf-right {
   flex: 0.8;
+  overflow-y: auto;
+  background: #fff;
+  padding: 24px 32px 32px 32px;
+  box-shadow: -2px 0 8px rgba(0,0,0,0.04);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  background: #fff;
-  padding: 48px 32px 32px 32px;
-  box-shadow: -2px 0 8px rgba(0,0,0,0.04);
-  min-width: 0;
-  height: 100vh;
-  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 /* Responsive chat suggestions */
 .chat-suggested {
-  margin-bottom: 32px;
+  margin-top: 0;
+  margin-bottom: 24px;
   background: #eef3fc;
   border-radius: 12px;
-  padding: 18px 24px;
+  padding: 16px 20px;
   max-width: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .chat-suggested-title {
@@ -137,12 +148,62 @@
   cursor: pointer;
 }
 
+/* Chat history container */
+.chat-history {
+  flex: 1;
+  overflow-y: auto;
+  margin-bottom: 24px;
+  padding-right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Message bubbles */
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  max-width: 85%;
+}
+
+.chat-message.user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.chat-message.bot {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.chat-message .message-content {
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.chat-message.user .message-content {
+  background: #3b82f6;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-message.bot .message-content {
+  background: #f3f4f6;
+  color: #222;
+  border-bottom-left-radius: 4px;
+}
+
 /* Responsive chat box */
 .chat-box {
   display: flex;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 0; /* Removed bottom margin as it's now at the bottom */
   width: 100%;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
 }
 
 /* Responsive input */
@@ -168,18 +229,8 @@
 
 /* Responsive answer box */
 /* Chat answer box scrolls if content is long */
-.chat-answer {
-  background: #f3f4f6;
-  border-radius: 10px;
-  padding: 18px 20px;
-  font-size: 1.1rem;
-  color: #222;
-  max-width: 100%;
-  box-sizing: border-box;
-  max-height: 40vh;
-  overflow-y: auto;
-}
-}
+/* Removed .chat-answer styles as they are replaced by .chat-history */
+
 /* Make PDF preview fit left column */
 /* Make PDF preview fill left column and scale responsively */
 /* Make PDF preview a bit smaller for better fit */
@@ -188,10 +239,10 @@
 /* PDF preview fills left column, scrolls from top to bottom */
 .chat-pdf-left .pdf-preview-container {
   width: 100%;
-  height: 90vh;
+  height: 100%;
   margin: 0;
   display: block;
-  overflow-y: auto;
+  overflow-y: hidden;
   overflow-x: hidden;
 }
 
@@ -204,8 +255,7 @@
 /* PDF canvas fits container, no extra scroll */
 /* PDF canvas fits container, scrolls vertically */
 .react-pdf__Page__canvas {
-  width: 95% !important;
-  height: auto !important;
-  max-height: 85vh !important;
+  width: 100% !important;
+  height: 100% !important;
   object-fit: contain;
 }
