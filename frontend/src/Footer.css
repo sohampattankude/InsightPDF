@@ -1,16 +1,16 @@
 .footer {
-  width: 100vw;
+  width: 100%;
   box-sizing: border-box;
   background: #f7f7f7;
   color: #222;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 32px 12px 32px;
-  font-size: 1rem;
+  padding: 16px 20px 12px 20px;
+  font-size: 0.9rem;
   border-top: 1px solid #e0e7ef;
   margin-top: 48px;
-  overflow-x: auto;
+  overflow-x: hidden;
 }
 
 .footer-left {
@@ -28,7 +28,8 @@
 .footer-right {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .footer-link {
@@ -36,6 +37,8 @@
   text-decoration: none;
   font-weight: 500;
   transition: color 0.2s;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 .footer-link:hover {
   color: #14532d;

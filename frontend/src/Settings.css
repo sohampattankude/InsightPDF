@@ -80,3 +80,20 @@
 .settings-back a:hover {
   text-decoration: underline;
 }
+
+.settings-logout-btn {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 20px;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 16px;
+  transition: background 0.2s;
+}
+
+.settings-logout-btn:hover {
+  background: #b91c1c !important;
+}

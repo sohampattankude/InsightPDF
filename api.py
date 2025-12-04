@@ -192,10 +192,14 @@ async def login(email: str = Form(...), token: str = Form(...)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT * FROM users WHERE email = %s AND token = %s", (email, token))
+        cur.execute("SELECT email, plan_type FROM users WHERE email = %s AND token = %s", (email, token))
         user = cur.fetchone()
         if user:
-            return JSONResponse(content={"message": "Login successful"}, status_code=200)
+            return JSONResponse(content={
+                "message": "Login successful",
+                "email": user[0],
+                "plan_type": user[1] or "free"
+            }, status_code=200)
         else:
             return JSONResponse(content={"error": "Invalid credentials"}, status_code=401)
     except Exception as e:
