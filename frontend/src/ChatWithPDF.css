@@ -75,13 +75,28 @@
   height: 100vh;
   width: 100%;
   overflow: hidden;
-  background: #f0f4f8;
+  background: linear-gradient(135deg, #f8faff 0%, #eef4ff 50%, #f5f3ff 100%);
   flex: 1;
+  position: relative;
 }
 
-.chat-pdf-header-wrapper {
-  flex: 0 0 auto;
-  z-index: 10;
+/* Floating Navbar for Chat Page */
+.chat-navbar {
+  margin: 16px 20px 0;
+  flex-shrink: 0;
+}
+
+/* Theme toggle styling for chat page */
+.chat-navbar .theme-toggle {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+}
+
+.chat-navbar .theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: #f59e0b;
+  color: #f59e0b;
 }
 
 .chat-pdf-content {
@@ -126,8 +141,11 @@
   flex-shrink: 0;
 }
 
-.pdf-icon {
-  font-size: 1.2rem;
+.panel-icon {
+  width: 20px;
+  height: 20px;
+  stroke: #3b82f6;
+  flex-shrink: 0;
 }
 
 .pdf-title {
@@ -158,11 +176,17 @@
 .chat-panel-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   padding: 16px 20px;
   background: #f8fafc;
   border-bottom: 1px solid #e5e7eb;
   flex-shrink: 0;
+}
+
+.chat-panel-header .panel-icon {
+  width: 20px;
+  height: 20px;
+  stroke: #3b82f6;
 }
 
 .chat-panel-title {
@@ -183,8 +207,20 @@
 }
 
 .chat-empty-icon {
-  font-size: 3rem;
+  width: 64px;
+  height: 64px;
   margin-bottom: 16px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-empty-icon svg {
+  width: 32px;
+  height: 32px;
+  stroke: #3b82f6;
 }
 
 .chat-empty-text {
@@ -233,8 +269,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
   flex-shrink: 0;
+}
+
+.message-avatar svg {
+  width: 18px;
+  height: 18px;
+  stroke: #fff;
 }
 
 .message-avatar.user-avatar {
@@ -291,6 +332,15 @@
   margin-bottom: 12px;
   color: #334155;
   font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggested-icon {
+  width: 16px;
+  height: 16px;
+  stroke: #3b82f6;
 }
 
 .chat-suggested-buttons {
@@ -366,9 +416,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
   cursor: pointer;
   transition: transform 0.2s, opacity 0.2s;
+}
+
+.send-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: #fff;
 }
 
 .send-btn:hover:not(:disabled) {
@@ -378,6 +433,19 @@
 .send-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.send-loading {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .export-btn {
@@ -390,11 +458,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
   cursor: pointer;
   transition: transform 0.2s;
   padding: 0 !important;
   margin: 0 !important;
+}
+
+.export-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: #fff;
 }
 
 .export-btn:hover {
@@ -462,4 +535,115 @@
     flex: none;
     height: 50%;
   }
+}
+
+/* Dark Mode Styles */
+body.dark-mode .chat-pdf-layout {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e293b 100%);
+}
+
+body.dark-mode .pdf-panel,
+body.dark-mode .chat-pdf-right {
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+body.dark-mode .pdf-panel-header,
+body.dark-mode .chat-panel-header {
+  background: rgba(15, 23, 42, 0.6);
+  border-bottom-color: rgba(71, 85, 105, 0.3);
+}
+
+body.dark-mode .pdf-title,
+body.dark-mode .chat-panel-title {
+  color: #e2e8f0;
+}
+
+body.dark-mode .panel-icon {
+  stroke: #60a5fa;
+}
+
+body.dark-mode .chat-empty-icon {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+}
+
+body.dark-mode .chat-empty-icon svg {
+  stroke: #60a5fa;
+}
+
+body.dark-mode .chat-empty-text {
+  color: #e2e8f0;
+}
+
+body.dark-mode .chat-empty-hint {
+  color: #94a3b8;
+}
+
+body.dark-mode .chat-message.bot .message-content {
+  background: rgba(51, 65, 85, 0.8);
+  color: #e2e8f0;
+}
+
+body.dark-mode .message-time {
+  color: #64748b;
+}
+
+body.dark-mode .chat-suggested {
+  background: rgba(15, 23, 42, 0.6);
+  border-top-color: rgba(71, 85, 105, 0.3);
+}
+
+body.dark-mode .chat-suggested-title {
+  color: #e2e8f0;
+}
+
+body.dark-mode .suggested-icon {
+  stroke: #60a5fa;
+}
+
+body.dark-mode .suggested-btn {
+  background: rgba(30, 41, 59, 0.8);
+  border-color: #60a5fa;
+  color: #60a5fa;
+}
+
+body.dark-mode .suggested-btn:hover {
+  background: #3b82f6;
+  color: #fff;
+}
+
+body.dark-mode .chat-box {
+  background: rgba(15, 23, 42, 0.6);
+  border-top-color: rgba(71, 85, 105, 0.3);
+}
+
+body.dark-mode .chat-input-wrapper {
+  background: rgba(30, 41, 59, 0.8);
+  border-color: rgba(71, 85, 105, 0.3);
+}
+
+body.dark-mode .chat-input-wrapper:focus-within {
+  border-color: #60a5fa;
+}
+
+body.dark-mode .chat-input-wrapper input {
+  color: #e2e8f0;
+}
+
+body.dark-mode .chat-input-wrapper input::placeholder {
+  color: #64748b;
+}
+
+body.dark-mode .pdf-viewer-wrapper {
+  background: #1e293b;
+}
+
+body.dark-mode .chat-history::-webkit-scrollbar-thumb,
+body.dark-mode .pdf-viewer-wrapper::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+body.dark-mode .chat-history::-webkit-scrollbar-thumb:hover,
+body.dark-mode .pdf-viewer-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
 }
