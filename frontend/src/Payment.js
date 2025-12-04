@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "./Payment.css";
 
-function Payment({ userEmail }) {
+function Payment({ userEmail, onUpgrade }) {
   const [couponCode, setCouponCode] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -26,6 +26,7 @@ function Payment({ userEmail }) {
       formData.append("coupon_code", couponCode);
       await axios.post("http://localhost:8000/upgrade_plan", formData);
       setSuccess("Upgrade successful! Redirecting...");
+      if (onUpgrade) onUpgrade();
       setTimeout(() => {
         navigate("/");
       }, 2000);

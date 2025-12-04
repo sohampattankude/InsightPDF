@@ -147,6 +147,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
         onSelectChat={onSelectChat}
         onNewChat={onNewChat}
         onDeleteChat={onDeleteChat}
+        onLogout={onLogout}
       />
       <div className="chat-pdf-layout">
         <div className="chat-pdf-header-wrapper">
@@ -154,46 +155,74 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
         </div>
         <div className="chat-pdf-content">
           <div className="chat-pdf-left">
-            <PdfPreview file={pdfUrl} />
+            <div className="pdf-panel">
+              <div className="pdf-panel-header">
+                <span className="pdf-icon">📄</span>
+                <span className="pdf-title">Document Preview</span>
+              </div>
+              <div className="pdf-viewer-wrapper">
+                <PdfPreview file={pdfUrl} />
+              </div>
+            </div>
           </div>
           <div className="chat-pdf-right">
-            <div className="chat-suggested">
-              <div className="chat-suggested-title">✨ Suggested questions:</div>
-            {suggestedQuestions.map((q, idx) => (
-              <div key={idx} className="chat-suggested-question">
-                {q}
-                <button onClick={() => handleAsk(q)}>&rarr;</button>
-              </div>
-            ))}
-          </div>
-          <div className="chat-history">
-            {messages.map((msg, idx) => (
-              <div key={idx} className={`chat-message ${msg.sender}`}>
-                <div className="message-content">
-                  {msg.sender === 'bot' && <strong>Answer: </strong>}
-                  {msg.text}
+            <div className="chat-panel-header">
+              <span className="chat-panel-title">💬 Chat with Document</span>
+            </div>
+            <div className="chat-history">
+              {messages.length === 0 ? (
+                <div className="chat-empty">
+                  <div className="chat-empty-icon">🤖</div>
+                  <div className="chat-empty-text">How can I help you today?</div>
+                  <div className="chat-empty-hint">Ask me anything about your PDF document</div>
                 </div>
+              ) : (
+                messages.map((msg, idx) => (
+                  <div key={idx} className={`chat-message ${msg.sender}`}>
+                    {msg.sender === 'bot' && <div className="message-avatar">🤖</div>}
+                    <div className="message-bubble">
+                      <div className="message-content">
+                        {msg.text}
+                      </div>
+                      <div className="message-time">
+                        {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                    {msg.sender === 'user' && <div className="message-avatar user-avatar">👤</div>}
+                  </div>
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+            <div className="chat-suggested">
+              <div className="chat-suggested-title">💡 Quick Questions</div>
+              <div className="chat-suggested-buttons">
+                {suggestedQuestions.map((q, idx) => (
+                  <button key={idx} className="suggested-btn" onClick={() => handleAsk(q)}>
+                    {q}
+                  </button>
+                ))}
               </div>
-            ))}
-            <div ref={messagesEndRef} />
+            </div>
+            <div className="chat-box">
+              <div className="chat-input-wrapper">
+                <input
+                  type="text"
+                  value={question}
+                  onChange={e => setQuestion(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleAsk(question)}
+                  placeholder="Send a message..."
+                  disabled={asking}
+                />
+                <button className="send-btn" onClick={() => handleAsk(question)} disabled={asking || !question}>
+                  {asking ? "..." : "➤"}
+                </button>
+              </div>
+              <button onClick={handleExportPDF} className="export-btn" title="Export chat as PDF">
+                📥
+              </button>
+            </div>
           </div>
-          <div className="chat-box">
-            <input
-              type="text"
-              value={question}
-              onChange={e => setQuestion(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAsk(question)}
-              placeholder="Hey! Ask me anything about your PDF."
-              disabled={asking}
-            />
-            <button onClick={() => handleAsk(question)} disabled={asking || !question}>
-              {asking ? "Asking..." : "Send"}
-            </button>
-            <button onClick={handleExportPDF} className="export-btn" title="Export chat as PDF">
-              ⬇️
-            </button>
-          </div>
-        </div>
         </div>
       </div>
     </div>

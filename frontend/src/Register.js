@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import "./Register.css";
+import { ReactComponent as Logo } from "./logo.svg";
+import "./Auth.css";
 
 function Register() {
   const [email, setEmail] = useState("");
@@ -23,7 +24,9 @@ function Register() {
       const formData = new FormData();
       formData.append("email", email);
       await axios.post("http://localhost:8000/register", formData);
-      setMessage("Registration successful! Please check your email for the access token.");
+      setMessage(
+        "Registration successful! Please check your email for the access token."
+      );
     } catch (err) {
       setError("Registration failed. Please try again.");
     } finally {
@@ -32,8 +35,11 @@ function Register() {
   };
 
   return (
-    <div className="register-container">
-      <form className="register-form" onSubmit={handleSubmit}>
+    <div className="auth-container">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-logo">
+          <Logo />
+        </div>
         <h2>Create Account</h2>
         <input
           type="email"
@@ -41,12 +47,12 @@ function Register() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        {error && <div className="register-error">{error}</div>}
-        {message && <div className="register-success" style={{ color: "green", textAlign: "center" }}>{message}</div>}
+        {error && <div className="auth-error">{error}</div>}
+        {message && <div className="auth-success">{message}</div>}
         <button type="submit" disabled={loading}>
           {loading ? "Registering..." : "Register"}
         </button>
-        <div className="register-link">
+        <div className="auth-link">
           Already have an account? <Link to="/">Login</Link>
         </div>
       </form>
@@ -55,3 +61,4 @@ function Register() {
 }
 
 export default Register;
+

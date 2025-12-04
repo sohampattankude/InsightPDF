@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import "./Login.css";
+import { ReactComponent as Logo } from "./logo.svg";
+import "./Auth.css";
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -22,8 +23,9 @@ function Login({ onLogin }) {
       const formData = new FormData();
       formData.append("email", email);
       formData.append("token", token);
-      await axios.post("http://localhost:8000/login", formData);
-      onLogin(email);
+      const response = await axios.post("http://localhost:8000/login", formData);
+      const planType = response.data.plan_type || "free";
+      onLogin(email, planType);
     } catch (err) {
       setError("Invalid email or access token.");
     } finally {
@@ -32,8 +34,11 @@ function Login({ onLogin }) {
   };
 
   return (
-    <div className="login-container">
-      <form className="login-form" onSubmit={handleSubmit}>
+    <div className="auth-container">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-logo">
+          <Logo />
+        </div>
         <h2>Login to InsightPDF</h2>
         <input
           type="email"
@@ -42,19 +47,19 @@ function Login({ onLogin }) {
           onChange={(e) => setEmail(e.target.value)}
         />
         <input
-          type="text"
+          type="password"
           placeholder="Access Token"
           value={token}
           onChange={(e) => setToken(e.target.value)}
         />
-        {error && <div className="login-error">{error}</div>}
+        {error && <div className="auth-error">{error}</div>}
         <button type="submit" disabled={loading}>
           {loading ? "Logging in..." : "Login"}
         </button>
-        <div className="login-link">
+        <div className="auth-link">
           <Link to="/forgot-password">Forgot Password?</Link>
         </div>
-        <div className="login-link">
+        <div className="auth-link">
           Don't have an account? <Link to="/register">Register</Link>
         </div>
       </form>
@@ -63,3 +68,4 @@ function Login({ onLogin }) {
 }
 
 export default Login;
+

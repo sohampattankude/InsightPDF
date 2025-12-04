@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "./Settings.css";
 
-function Settings({ userEmail, onClose }) {
+function Settings({ userEmail, onClose, onLogout }) {
+  const navigate = useNavigate();
   const [currentToken, setCurrentToken] = useState("");
   const [newToken, setNewToken] = useState("");
   const [message, setMessage] = useState("");
@@ -71,6 +72,15 @@ function Settings({ userEmail, onClose }) {
             <Link to="/">Back to Dashboard</Link>
           )}
         </div>
+        <button 
+          type="button" 
+          className="settings-logout-btn"
+          onClick={() => {
+            if (onLogout) onLogout();
+          }}
+        >
+          Logout
+        </button>
       </form>
     </div>
   );
