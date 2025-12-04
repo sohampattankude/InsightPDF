@@ -2,8 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "./Pricing.css";
+import { ReactComponent as Logo } from './logo.svg';
 
-function Pricing({ userEmail }) {
+function Pricing({ userEmail, darkMode }) {
   const navigate = useNavigate();
   const [currentPlan, setCurrentPlan] = useState("free");
 
@@ -12,6 +13,15 @@ function Pricing({ userEmail }) {
       fetchUserPlan();
     }
   }, [userEmail]);
+
+  // Apply dark mode class to body
+  useEffect(() => {
+    if (darkMode) {
+      document.body.classList.add('dark-mode');
+    } else {
+      document.body.classList.remove('dark-mode');
+    }
+  }, [darkMode]);
 
   const fetchUserPlan = async () => {
     try {
@@ -25,7 +35,24 @@ function Pricing({ userEmail }) {
   };
 
   return (
-    <div className="pricing-container">
+    <div className={`pricing-container ${darkMode ? 'dark' : ''}`}>
+      {/* Back Button */}
+      <button className="pricing-back-btn" onClick={() => navigate('/')}>
+        <svg viewBox="0 0 24 24" fill="none" strokeWidth="2">
+          <path d="M19 12H5"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        Back to Dashboard
+      </button>
+
+      {/* Logo and Brand */}
+      <div className="pricing-brand">
+        <div className="pricing-logo">
+          <Logo />
+        </div>
+        <span className="pricing-brand-name">InsightPDF</span>
+      </div>
+
       <div className="pricing-header">
         <h2>Simple, Transparent Pricing</h2>
         <p>Choose the plan that's right for you</p>

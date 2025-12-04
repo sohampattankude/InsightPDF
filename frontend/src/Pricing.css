@@ -4,8 +4,83 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f4f6f8;
+  background: linear-gradient(135deg, #f8faff 0%, #eef4ff 50%, #f5f3ff 100%);
   padding: 40px 20px;
+  position: relative;
+}
+
+/* Back Button */
+.pricing-back-btn {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.pricing-back-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: #334155;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pricing-back-btn:hover {
+  background: #fff;
+  border-color: #6366f1;
+  color: #6366f1;
+}
+
+.pricing-back-btn:hover svg {
+  stroke: #6366f1;
+}
+
+/* Logo and Brand */
+.pricing-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.pricing-logo {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.pricing-logo svg {
+  width: 100%;
+  height: 100%;
+  color: #fff;
+}
+
+.pricing-brand-name {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .pricing-header {
@@ -14,13 +89,17 @@
 }
 
 .pricing-header h2 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 2.5rem;
+  font-weight: 700;
   margin-bottom: 10px;
+  color: #1e293b;
 }
 
 .pricing-header p {
-  color: #666;
+  color: #64748b;
   font-size: 1.1rem;
+  font-family: 'Inter', sans-serif;
 }
 
 .pricing-cards {
@@ -32,51 +111,61 @@
 
 .pricing-card {
   background: #fff;
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 40px;
-  width: 300px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  width: 320px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.06);
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: transform 0.2s;
+  transition: all 0.3s ease;
+  border: 1px solid #e2e8f0;
 }
 
 .pricing-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-8px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.1);
 }
 
 .pricing-card.pro {
-  border: 2px solid #000;
+  border: 2px solid #6366f1;
   position: relative;
+  background: linear-gradient(180deg, #fafaff 0%, #fff 100%);
 }
 
 .popular-tag {
   position: absolute;
   top: -12px;
-  background: #000;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #fff;
-  padding: 4px 12px;
+  padding: 6px 16px;
   border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  letter-spacing: 0.5px;
 }
 
 .pricing-card h3 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 1.5rem;
+  font-weight: 700;
   margin-bottom: 10px;
+  color: #1e293b;
 }
 
 .price {
-  font-size: 2rem;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 2.5rem;
   font-weight: 700;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+  color: #1e293b;
 }
 
 .price span {
   font-size: 1rem;
-  font-weight: 400;
-  color: #666;
+  font-weight: 500;
+  color: #64748b;
 }
 
 .features {
@@ -87,34 +176,129 @@
 }
 
 .features li {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   text-align: center;
-  color: #444;
+  color: #475569;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  position: relative;
+  padding-left: 28px;
+  text-align: left;
+}
+
+.features li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: #10b981;
+  font-weight: 700;
 }
 
 .pricing-btn {
-  background: #000;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #fff;
   border: none;
-  padding: 12px 30px;
-  border-radius: 8px;
+  padding: 14px 30px;
+  border-radius: 12px;
   font-size: 1rem;
   font-weight: 600;
+  font-family: 'Inter', sans-serif;
   cursor: pointer;
   width: 100%;
-  transition: background 0.2s;
+  transition: all 0.2s ease;
 }
 
 .pricing-btn:hover {
-  background: #333;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
 }
 
 .pricing-btn.outline {
   background: transparent;
-  border: 2px solid #000;
-  color: #000;
+  border: 2px solid #e2e8f0;
+  color: #64748b;
 }
 
 .pricing-btn.outline:hover {
-  background: #f4f4f4;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.pricing-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.pricing-btn:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Dark Mode Styles */
+.pricing-container.dark {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e293b 100%);
+}
+
+.pricing-container.dark .pricing-back-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.pricing-container.dark .pricing-back-btn svg {
+  stroke: #e2e8f0;
+}
+
+.pricing-container.dark .pricing-back-btn:hover {
+  background: #334155;
+  border-color: #6366f1;
+  color: #a5b4fc;
+}
+
+.pricing-container.dark .pricing-back-btn:hover svg {
+  stroke: #a5b4fc;
+}
+
+.pricing-container.dark .pricing-header h2 {
+  color: #f1f5f9;
+}
+
+.pricing-container.dark .pricing-header p {
+  color: #94a3b8;
+}
+
+.pricing-container.dark .pricing-card {
+  background: rgba(30, 41, 59, 0.8);
+  border-color: #334155;
+}
+
+.pricing-container.dark .pricing-card.pro {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(30, 41, 59, 0.8) 100%);
+  border-color: #6366f1;
+}
+
+.pricing-container.dark .pricing-card h3 {
+  color: #f1f5f9;
+}
+
+.pricing-container.dark .price {
+  color: #f1f5f9;
+}
+
+.pricing-container.dark .price span {
+  color: #94a3b8;
+}
+
+.pricing-container.dark .features li {
+  color: #cbd5e1;
+}
+
+.pricing-container.dark .pricing-btn.outline {
+  border-color: #475569;
+  color: #94a3b8;
+}
+
+.pricing-container.dark .pricing-btn.outline:hover {
+  background: rgba(51, 65, 85, 0.5);
+  border-color: #64748b;
 }
