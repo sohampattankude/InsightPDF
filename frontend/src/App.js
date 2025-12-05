@@ -269,11 +269,6 @@ const handlePdfChange = (input) => {
                 </div>
                 
                 <div className="navbar-right">
-                  {/* Theme Toggle */}
-                  <button className="theme-toggle" onClick={toggleTheme}>
-                    {darkMode ? 'Light Mode' : 'Dark Mode'}
-                  </button>
-                  
                   {!loggedIn ? (
                     <button className="navbar-login-btn" onClick={() => navigate('/login')}>
                       <svg viewBox="0 0 24 24" fill="none" strokeWidth="2">
@@ -297,13 +292,6 @@ const handlePdfChange = (input) => {
                         <div className="user-avatar">
                           {userEmail ? userEmail.charAt(0).toUpperCase() : 'U'}
                         </div>
-                        <div className="user-info">
-                          <span className="user-name">{userEmail ? userEmail.split('@')[0] : 'User'}</span>
-                          <span className="user-email">{userEmail || 'user@email.com'}</span>
-                        </div>
-                        <svg className="user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="6 9 12 15 18 9"/>
-                        </svg>
                       </div>
                     </>
                   )}
@@ -424,7 +412,7 @@ const handlePdfChange = (input) => {
       />
       <Route
         path="/settings"
-        element={<Settings userEmail={userEmail} onLogout={handleLogout} darkMode={darkMode} />}
+        element={<Settings userEmail={userEmail} onLogout={handleLogout} darkMode={darkMode} onToggleTheme={toggleTheme} />}
       />
       <Route
         path="/chat"
@@ -436,6 +424,7 @@ const handlePdfChange = (input) => {
           onNewChat={handleNewChat}
           onDeleteChat={handleDeleteChat}
           isPro={isPro}
+          darkMode={darkMode}
         />}
       />
       <Route

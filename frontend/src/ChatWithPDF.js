@@ -7,7 +7,7 @@ import './ChatWithPDF.css';
 import './ChatWithPDFModal.css';
 import axios from 'axios';
 
-function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewChat, onDeleteChat, isPro = false }) {
+function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewChat, onDeleteChat, isPro = false, darkMode = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { pdfUrl: locationPdfUrl, sessionId: locationSessionId } = location.state || {};
@@ -17,17 +17,11 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
   const [showSettings, setShowSettings] = useState(false);
   const [pdfUrl, setPdfUrl] = useState(locationPdfUrl);
   const [sessionId, setSessionId] = useState(locationSessionId);
-  const [darkMode, setDarkMode] = useState(false);
   const [suggestedQuestions] = useState([
     "Type of PDF?",
     "summarize pdf"
   ]);
   const messagesEndRef = React.useRef(null);
-
-  const toggleTheme = () => {
-    setDarkMode(!darkMode);
-    document.body.classList.toggle('dark-mode', !darkMode);
-  };
 
   // Load chat data when currentChatId changes
   React.useEffect(() => {
@@ -162,11 +156,6 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
           </div>
           
           <div className="navbar-right">
-            {/* Theme Toggle */}
-            <button className="theme-toggle" onClick={toggleTheme}>
-              {darkMode ? 'Light Mode' : 'Dark Mode'}
-            </button>
-            
             <button 
               className={`subscription-badge ${isPro ? 'pro' : 'free'}`} 
               onClick={() => navigate('/pricing')} 
@@ -179,13 +168,6 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
               <div className="user-avatar">
                 {userEmail ? userEmail.charAt(0).toUpperCase() : 'U'}
               </div>
-              <div className="user-info">
-                <span className="user-name">{userEmail ? userEmail.split('@')[0] : 'User'}</span>
-                <span className="user-email">{userEmail || 'user@email.com'}</span>
-              </div>
-              <svg className="user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
             </div>
           </div>
         </div>
