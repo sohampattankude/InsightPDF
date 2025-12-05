@@ -4,7 +4,7 @@ import axios from "axios";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Settings.css";
 
-function Settings({ userEmail, onClose, onLogout, darkMode }) {
+function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
   const navigate = useNavigate();
   const [currentToken, setCurrentToken] = useState("");
   const [newToken, setNewToken] = useState("");
@@ -68,25 +68,64 @@ function Settings({ userEmail, onClose, onLogout, darkMode }) {
           <div className="settings-info-label">Signed in as</div>
           <div className="settings-info-email">{userEmail}</div>
         </div>
-        
-        <div className="settings-input-group">
-          <label>Current Password</label>
-          <input
-            type="password"
-            placeholder="Enter current access token"
-            value={currentToken}
-            onChange={(e) => setCurrentToken(e.target.value)}
-          />
+
+        {/* Theme Toggle Section */}
+        <div className="settings-section">
+          <div className="settings-section-title">Appearance</div>
+          <div className="settings-theme-toggle">
+            <div className="theme-toggle-info">
+              <span className="theme-toggle-label">Theme</span>
+              <span className="theme-toggle-desc">{darkMode ? 'Dark mode is on' : 'Light mode is on'}</span>
+            </div>
+            <button 
+              type="button" 
+              className={`theme-switch ${darkMode ? 'dark' : ''}`}
+              onClick={onToggleTheme}
+            >
+              <span className="theme-switch-slider">
+                {darkMode ? (
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="2">
+                    <circle cx="12" cy="12" r="5"/>
+                    <line x1="12" y1="1" x2="12" y2="3"/>
+                    <line x1="12" y1="21" x2="12" y2="23"/>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                    <line x1="1" y1="12" x2="3" y2="12"/>
+                    <line x1="21" y1="12" x2="23" y2="12"/>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                  </svg>
+                )}
+              </span>
+            </button>
+          </div>
         </div>
-        
-        <div className="settings-input-group">
-          <label>New Password</label>
-          <input
-            type="password"
-            placeholder="Enter new access token"
-            value={newToken}
-            onChange={(e) => setNewToken(e.target.value)}
-          />
+
+        <div className="settings-section">
+          <div className="settings-section-title">Security</div>
+          <div className="settings-input-group">
+            <label>Current Password</label>
+            <input
+              type="password"
+              placeholder="Enter current access token"
+              value={currentToken}
+              onChange={(e) => setCurrentToken(e.target.value)}
+            />
+          </div>
+          
+          <div className="settings-input-group">
+            <label>New Password</label>
+            <input
+              type="password"
+              placeholder="Enter new access token"
+              value={newToken}
+              onChange={(e) => setNewToken(e.target.value)}
+            />
+          </div>
         </div>
         
         {error && <div className="settings-error">{error}</div>}
