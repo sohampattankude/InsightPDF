@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
+import API_URL from "./config";
 
 function ForgotPassword({ darkMode }) {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ function ForgotPassword({ darkMode }) {
     try {
       const formData = new FormData();
       formData.append("email", email);
-      await axios.post("http://localhost:8000/forgot_password", formData);
+      await axios.post(${API_URL}/forgot_password", formData);
       setMessage("A new access token has been sent to your email.");
     } catch (err) {
       if (err.response && err.response.data && err.response.data.error) {
