@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Settings.css";
+import API_URL from "./config";
 
 function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
       formData.append("email", userEmail);
       formData.append("current_token", currentToken);
       formData.append("new_token", newToken);
-      await axios.post("http://localhost:8000/update_token", formData);
+      await axios.post(${API_URL}/update_token", formData);
       setMessage("Password updated successfully.");
       setCurrentToken("");
       setNewToken("");

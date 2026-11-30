@@ -33,7 +33,7 @@ app = FastAPI()
 # CORS FOR FRONTEND
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],  # Update this to your Vercel URL in production e.g. ["https://your-app.vercel.app"]
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -48,11 +48,11 @@ else:
     raise ValueError("OPENAI_API_KEY not found in environment or .env file.")
 
 # Database Configuration
-DB_URL = "postgresql://multimodal_user:WvHHj4NBSrktd5OFEUcJePu1aNIZmLFk@dpg-d4o566qdbo4c73a8ik50-a.oregon-postgres.render.com/multimodal"
+DB_URL = os.getenv("DB_URL", "postgresql://multimodal_user:multimodal_pass@localhost:5432/multimodal")
 
 # Email Configuration
-EMAIL_ADDRESS = "sohampattan@gmail.com"
-EMAIL_PASSWORD = "kkxr gbtc wzzr vckk"
+EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS", "sohampattan@gmail.com")
+EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD", "kkxr gbtc wzzr vckk")
 
 def get_db_connection():
     return psycopg2.connect(DB_URL)

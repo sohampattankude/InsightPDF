@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
+import API_URL from "./config";
 
 function Login({ onLogin, darkMode }) {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ function Login({ onLogin, darkMode }) {
       const formData = new FormData();
       formData.append("email", email);
       formData.append("token", token);
-      const response = await axios.post("http://localhost:8000/login", formData);
+      const response = await axios.post(${API_URL}/login", formData);
       const planType = response.data.plan_type || "free";
       onLogin(email, planType);
     } catch (err) {

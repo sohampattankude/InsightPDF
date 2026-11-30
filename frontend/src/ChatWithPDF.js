@@ -75,7 +75,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
       formData.append('session_id', sessionId);
       formData.append('question', q);
       formData.append('email', userEmail); // Send email for limit check
-      const res = await axios.post('http://localhost:8000/ask', formData);
+      const res = await axios.post(${API_URL}/ask', formData);
       
       // Add bot answer
       setMessages(prev => [...prev, { sender: 'bot', text: res.data.answer }]);
@@ -120,7 +120,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
         formData.append('pdf_base64', pdfBase64);
       }
       
-      const res = await axios.post('http://localhost:8000/export_chat_pdf', formData, {
+      const res = await axios.post(${API_URL}/export_chat_pdf', formData, {
         responseType: 'blob'
       });
       

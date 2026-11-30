@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
+import API_URL from "./config";
 
 function Register({ darkMode }) {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ function Register({ darkMode }) {
     try {
       const formData = new FormData();
       formData.append("email", email);
-      await axios.post("http://localhost:8000/register", formData);
+      await axios.post(${API_URL}/register", formData);
       setMessage(
         "Registration successful! Please check your email for the access token."
       );

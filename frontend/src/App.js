@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useNavigate, Routes, Route } from "react-router-dom";
 import axios from "axios";
 import "./App.css";
+import API_URL from "./config";
 
 import Header from "./Header";
 import Footer from "./Footer";
@@ -194,7 +195,7 @@ const handlePdfChange = (input) => {
     formData.append("file", pdfFile);
     formData.append("session_id", sessionId);
     try {
-      await axios.post("http://localhost:8000/upload_pdf", formData);
+      await axios.post(${API_URL}/upload_pdf", formData);
       setTimeout(() => {
         setUploading(false);
         const pdfUrl = URL.createObjectURL(pdfFile);
@@ -220,7 +221,7 @@ const handlePdfChange = (input) => {
     formData.append("session_id", sessionId);
     formData.append("question", question);
     try {
-      const res = await axios.post("http://localhost:8000/ask", formData);
+      const res = await axios.post(${API_URL}/ask", formData);
       setAnswer(res.data.answer);
     } catch (err) {
       setAnswer("Error getting answer");
