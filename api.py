@@ -59,6 +59,8 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from transformers import CLIPModel, CLIPProcessor
 
+from neon_tunnel import open_tunnel
+
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 app.add_middleware(
@@ -85,6 +87,11 @@ SECRET_KEY = (os.getenv("SECRET_KEY") or secrets.token_hex(32)).encode()
 for _name, _value in (("GEMINI_API_KEY", GEMINI_API_KEY), ("DB_URL", DB_URL)):
     if not _value:
         raise ValueError(f"{_name} not found in environment or .env file.")
+
+if os.getenv("SPACE_ID"):
+    if not re.search(r"@[^/]+\.neon\.tech[:/]", DB_URL):
+        raise ValueError("DB_URL is incomplete: copy the whole Neon connection string into the Space secret.")
+    DB_URL = open_tunnel(DB_URL)
 
 if ADMIN_PASSWORD and len(ADMIN_PASSWORD) < 12:
     raise ValueError("ADMIN_PASSWORD must be at least 12 characters.")
