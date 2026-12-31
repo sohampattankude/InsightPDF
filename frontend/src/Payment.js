@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import "./Payment.css";
 import API_URL from "./config";
+import "./Payment.css";
 
 function Payment({ userEmail, onUpgrade }) {
   const [couponCode, setCouponCode] = useState("");
@@ -23,9 +23,8 @@ function Payment({ userEmail, onUpgrade }) {
 
     try {
       const formData = new FormData();
-      formData.append("email", userEmail);
       formData.append("coupon_code", couponCode);
-      await axios.post(${API_URL}/upgrade_plan", formData);
+      await axios.post(`${API_URL}/upgrade_plan`, formData);
       setSuccess("Upgrade successful! Redirecting...");
       if (onUpgrade) onUpgrade();
       setTimeout(() => {

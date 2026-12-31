@@ -6,6 +6,7 @@ import ChatSidebar from './ChatSidebar';
 import './ChatWithPDF.css';
 import './ChatWithPDFModal.css';
 import axios from 'axios';
+import API_URL from './config';
 
 function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewChat, onDeleteChat, isPro = false, darkMode = false }) {
   const location = useLocation();
@@ -74,8 +75,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
       const formData = new FormData();
       formData.append('session_id', sessionId);
       formData.append('question', q);
-      formData.append('email', userEmail); // Send email for limit check
-      const res = await axios.post(${API_URL}/ask', formData);
+      const res = await axios.post(`${API_URL}/ask`, formData);
       
       // Add bot answer
       setMessages(prev => [...prev, { sender: 'bot', text: res.data.answer }]);
@@ -87,7 +87,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
             navigate("/pricing");
         }, 2000);
       } else {
-        setMessages(prev => [...prev, { sender: 'bot', text: "Error getting answer" }]);
+        setMessages(prev => [...prev, { sender: 'bot', text: (err.response && err.response.data && err.response.data.error) || "Error getting answer" }]);
       }
     }
     setAsking(false);
@@ -95,19 +95,11 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
 
   const handleExportPDF = async () => {
     try {
-      // Convert blob URL to base64
-      let pdfBase64 = null;
+      let pdfBlob = null;
       if (pdfUrl) {
         try {
           const response = await fetch(pdfUrl);
-          const blob = await response.blob();
-          const reader = new FileReader();
-          pdfBase64 = await new Promise((resolve) => {
-            reader.onloadend = () => {
-              resolve(reader.result.split(',')[1]); // Get base64 part
-            };
-            reader.readAsDataURL(blob);
-          });
+          pdfBlob = await response.blob();
         } catch (e) {
           console.log('Could not fetch PDF for export:', e);
         }
@@ -116,11 +108,11 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
       const formData = new FormData();
       formData.append('session_id', sessionId);
       formData.append('messages', JSON.stringify(messages));
-      if (pdfBase64) {
-        formData.append('pdf_base64', pdfBase64);
+      if (pdfBlob) {
+        formData.append('pdf', pdfBlob, 'original.pdf');
       }
       
-      const res = await axios.post(${API_URL}/export_chat_pdf', formData, {
+      const res = await axios.post(`${API_URL}/export_chat_pdf`, formData, {
         responseType: 'blob'
       });
       

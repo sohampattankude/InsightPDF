@@ -1,21 +1,22 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_URL from "./config";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
-import API_URL from "./config";
 
 function Register({ darkMode }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email) {
-      setError("Please enter your email.");
+    if (!email || !password) {
+      setError("Please enter your email and a password.");
       return;
     }
     setError("");
@@ -25,12 +26,13 @@ function Register({ darkMode }) {
     try {
       const formData = new FormData();
       formData.append("email", email);
-      await axios.post(${API_URL}/register", formData);
+      formData.append("password", password);
+      await axios.post(`${API_URL}/register`, formData);
       setMessage(
-        "Registration successful! Please check your email for the access token."
+        "Registration successful! You can sign in now."
       );
     } catch (err) {
-      setError("Registration failed. Please try again.");
+      setError((err.response && err.response.data && err.response.data.error) || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -64,6 +66,16 @@ function Register({ darkMode }) {
             placeholder="Enter your email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+
+        <div className="auth-input-group">
+          <label>Password</label>
+          <input
+            type="password"
+            placeholder="At least 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
         </div>
         

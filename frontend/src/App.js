@@ -3,8 +3,8 @@
 import React, { useState } from "react";
 import { useNavigate, Routes, Route } from "react-router-dom";
 import axios from "axios";
-import "./App.css";
 import API_URL from "./config";
+import "./App.css";
 
 import Header from "./Header";
 import Footer from "./Footer";
@@ -84,11 +84,12 @@ function App() {
     }
   };
 
-  const handleLogin = (email, planType = "free") => {
+  const handleLogin = (email, planType = "free", admin = false, accessToken) => {
+    axios.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
     setLoggedIn(true);
     setUserEmail(email);
     setIsPro(planType === "pro");
-    if (email === "sohampattan@gmail.com") {
+    if (admin) {
       setIsAdmin(true);
       navigate("/admin");
     } else {
@@ -98,6 +99,7 @@ function App() {
   };
 
   const handleLogout = () => {
+    delete axios.defaults.headers.common.Authorization;
     setLoggedIn(false);
     setUserEmail("");
     setIsAdmin(false);
@@ -195,7 +197,7 @@ const handlePdfChange = (input) => {
     formData.append("file", pdfFile);
     formData.append("session_id", sessionId);
     try {
-      await axios.post(${API_URL}/upload_pdf", formData);
+      await axios.post(`${API_URL}/upload_pdf`, formData);
       setTimeout(() => {
         setUploading(false);
         const pdfUrl = URL.createObjectURL(pdfFile);
@@ -210,7 +212,7 @@ const handlePdfChange = (input) => {
       }, 400);
     } catch (err) {
       setUploading(false);
-      alert("Error uploading PDF");
+      alert((err.response && err.response.data && err.response.data.error) || "Error uploading PDF");
     }
   };
 
@@ -221,7 +223,7 @@ const handlePdfChange = (input) => {
     formData.append("session_id", sessionId);
     formData.append("question", question);
     try {
-      const res = await axios.post(${API_URL}/ask", formData);
+      const res = await axios.post(`${API_URL}/ask`, formData);
       setAnswer(res.data.answer);
     } catch (err) {
       setAnswer("Error getting answer");
@@ -233,7 +235,7 @@ const handlePdfChange = (input) => {
     <Routes>
       <Route
         path="/register"
-        element={<Register onRegister={(email) => { handleLogin(email); navigate("/"); }} darkMode={darkMode} />}
+        element={<Register darkMode={darkMode} />}
       />
       <Route
         path="/login"
@@ -359,7 +361,7 @@ const handlePdfChange = (input) => {
                         </div>
                         <div className="step-text">
                           <h3>Upload Document</h3>
-                          <p>Simply drag & drop or browse to upload your PDF. Supports up to 20MB files.</p>
+                          <p>Simply drag & drop or browse to upload your PDF. Supports up to 20MB files. Please avoid confidential documents: they are processed by a free AI service.</p>
                         </div>
                       </div>
                     </div>

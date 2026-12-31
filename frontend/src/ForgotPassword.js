@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_URL from "./config";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
-import API_URL from "./config";
 
 function ForgotPassword({ darkMode }) {
   const navigate = useNavigate();
@@ -25,8 +25,8 @@ function ForgotPassword({ darkMode }) {
     try {
       const formData = new FormData();
       formData.append("email", email);
-      await axios.post(${API_URL}/forgot_password", formData);
-      setMessage("A new access token has been sent to your email.");
+      await axios.post(`${API_URL}/forgot_password`, formData);
+      setMessage("If that email is registered, a new password has been sent to it.");
     } catch (err) {
       if (err.response && err.response.data && err.response.data.error) {
         setError(err.response.data.error);
@@ -57,7 +57,7 @@ function ForgotPassword({ darkMode }) {
           <span className="auth-brand-name">InsightPDF</span>
         </div>
         <h2>Reset Password</h2>
-        <p className="auth-subtitle">Enter your email to receive a new access token</p>
+        <p className="auth-subtitle">Enter your email to receive a new password</p>
         
         <div className="auth-input-group">
           <label>Email Address</label>
@@ -79,7 +79,7 @@ function ForgotPassword({ darkMode }) {
               Sending...
             </>
           ) : (
-            "Send Reset Token"
+            "Send New Password"
           )}
         </button>
         

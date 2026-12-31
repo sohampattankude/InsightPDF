@@ -1,487 +1,505 @@
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import JSONResponse, StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
-import fitz  # PyMuPDF
-from langchain_core.documents import Document
-from transformers import CLIPProcessor, CLIPModel
-from PIL import Image
-import torch
-import numpy as np
-from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import FAISS
 import base64
+import datetime
+import hashlib
+import hmac
 import io
-import os
-from dotenv import load_dotenv
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-import psycopg2
-import secrets
 import json
-from reportlab.lib.pagesizes import letter, A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle
-from reportlab.lib.units import inch
-from reportlab.lib import colors
+import os
+import secrets
+import smtplib
+import time
+from collections import OrderedDict
+from contextlib import contextmanager
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# On a Hugging Face ZeroGPU Space, `spaces` has to be imported before torch.
+try:
+    import spaces
+    gpu = spaces.GPU
+except ImportError:
+    def gpu(fn):
+        return fn
+
+# On the Space, Gradio's Server (a FastAPI subclass) serves this app.
+try:
+    from gradio import Server as FastAPI
+except ImportError:
+    from fastapi import FastAPI
+
+import fitz  # PyMuPDF
+import numpy as np
+import openai
+import psycopg2
+import torch
+from fastapi import Depends, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from langchain_community.vectorstores import FAISS
+from langchain_core.documents import Document
+from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from PIL import Image
 from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from transformers import CLIPModel, CLIPProcessor
 
 app = FastAPI()
 
-# CORS FOR FRONTEND
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Update this to your Vercel URL in production e.g. ["https://your-app.vercel.app"]
-    allow_credentials=True,
+    allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# environment variables loading
-load_dotenv()
-api_key = os.getenv("OPENAI_API_KEY")
-if api_key:
-    os.environ["OPENAI_API_KEY"] = api_key
-else:
-    raise ValueError("OPENAI_API_KEY not found in environment or .env file.")
+# --- Settings: every secret comes from the environment or .env, never from code ---
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
+LLM_BASE_URL = os.getenv(
+    "LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+)
+DB_URL = os.getenv("DB_URL")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS")
+EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
+# Without SECRET_KEY, logins simply expire whenever the server restarts.
+SECRET_KEY = (os.getenv("SECRET_KEY") or secrets.token_hex(32)).encode()
 
-# Database Configuration
-DB_URL = os.getenv("DB_URL", "postgresql://multimodal_user:multimodal_pass@localhost:5432/multimodal")
+for _name, _value in (("GEMINI_API_KEY", GEMINI_API_KEY), ("DB_URL", DB_URL)):
+    if not _value:
+        raise ValueError(f"{_name} not found in environment or .env file.")
 
-# Email Configuration
-EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS", "sohampattan@gmail.com")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD", "REMOVED")
+FREE_DAILY_LIMIT = 5
+LOGIN_TTL = 7 * 24 * 3600
+MAX_PDF_BYTES = 20 * 1024 * 1024
+MAX_SESSIONS = 30
 
-def get_db_connection():
-    return psycopg2.connect(DB_URL)
 
-import datetime
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    return JSONResponse({"error": "Missing or invalid input."}, status_code=422)
+
+
+@contextmanager
+def db():
+    """Cursor that commits on success and rolls back on error."""
+    conn = psycopg2.connect(DB_URL)
+    try:
+        with conn, conn.cursor() as cur:
+            yield cur
+    finally:
+        conn.close()
+
+
+# --- Passwords and login tokens ---
+def hash_password(password):
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def check_password(password, stored):
+    try:
+        _, salt, digest = stored.split("$")
+        actual = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+        return hmac.compare_digest(actual.hex(), digest)
+    except ValueError:
+        return False
+
+
+def sign(payload):
+    return hmac.new(SECRET_KEY, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def make_login_token(email):
+    raw = json.dumps({"email": email, "exp": int(time.time()) + LOGIN_TTL})
+    payload = base64.urlsafe_b64encode(raw.encode()).decode()
+    return f"{payload}.{sign(payload)}"
+
+
+def optional_user(authorization: str = Header(None)):
+    """Email of the logged-in user, or None for a guest."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    payload, _, signature = authorization[7:].partition(".")
+    if not hmac.compare_digest(sign(payload).encode(), signature.encode()):
+        raise HTTPException(401, "Please log in again.")
+    data = json.loads(base64.urlsafe_b64decode(payload))
+    if data["exp"] < time.time():
+        raise HTTPException(401, "Your login has expired. Please log in again.")
+    return data["email"]
+
+
+def current_user(email=Depends(optional_user)):
+    if not email:
+        raise HTTPException(401, "Please log in first.")
+    return email
+
+
+def admin_user(email=Depends(current_user)):
+    if not ADMIN_EMAIL or email != ADMIN_EMAIL:
+        raise HTTPException(403, "Admins only.")
+    return email
+
 
 def init_db():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    # Users table
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            email VARCHAR(255) UNIQUE NOT NULL,
-            token VARCHAR(255) NOT NULL
-        );
-    """)
-    
-    # Add new columns if they don't exist (PostgreSQL specific safe add)
-    try:
+    with db() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                email VARCHAR(255) UNIQUE NOT NULL,
+                token VARCHAR(255) NOT NULL
+            );
+        """)
         cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'free'")
         cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS query_count INTEGER DEFAULT 0")
         cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_query_date DATE DEFAULT CURRENT_DATE")
-        conn.commit()
-    except Exception as e:
-        print(f"Migration error: {e}")
-        conn.rollback()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS coupons (
+                id SERIAL PRIMARY KEY,
+                code VARCHAR(50) UNIQUE NOT NULL,
+                discount INTEGER NOT NULL,
+                is_active BOOLEAN DEFAULT TRUE
+            );
+        """)
+        # `token` used to hold the password in plain text; it now holds a hash.
+        cur.execute("SELECT id, token FROM users WHERE token NOT LIKE 'scrypt$%'")
+        for user_id, plain in cur.fetchall():
+            cur.execute("UPDATE users SET token = %s WHERE id = %s", (hash_password(plain), user_id))
+        if ADMIN_EMAIL and ADMIN_PASSWORD:
+            cur.execute(
+                """INSERT INTO users (email, token, plan_type) VALUES (%s, %s, 'pro')
+                   ON CONFLICT (email) DO UPDATE SET token = EXCLUDED.token, plan_type = 'pro'""",
+                (ADMIN_EMAIL, hash_password(ADMIN_PASSWORD)),
+            )
 
-    # Coupons table
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS coupons (
-            id SERIAL PRIMARY KEY,
-            code VARCHAR(50) UNIQUE NOT NULL,
-            discount INTEGER NOT NULL,
-            is_active BOOLEAN DEFAULT TRUE
-        );
-    """)
-    
-    # Check/Create Admin
-    admin_email = "sohampattan@gmail.com"
-    admin_token = "REMOVED"
-    cur.execute("SELECT * FROM users WHERE email = %s", (admin_email,))
-    if not cur.fetchone():
-        cur.execute("INSERT INTO users (email, token, plan_type) VALUES (%s, %s, 'pro')", (admin_email, admin_token))
-        
-    conn.commit()
-    cur.close()
-    conn.close()
-
-def send_email(to_email, token):
-    msg = MIMEMultipart()
-    msg['From'] = EMAIL_ADDRESS
-    msg['To'] = to_email
-    msg['Subject'] = "Welcome to InsightPDF - Your Access Token"
-
-    body = f"Welcome to InsightPDF!\n\nYour access token is: {token}\n\nPlease use this token to login."
-    msg.attach(MIMEText(body, 'plain'))
-
-    try:
-        server = smtplib.SMTP('smtp.gmail.com', 587)
-        server.starttls()
-        server.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
-        text = msg.as_string()
-        server.sendmail(EMAIL_ADDRESS, to_email, text)
-        server.quit()
-        return True
-    except Exception as e:
-        print(f"Email error: {e}")
-        return False
 
 @app.on_event("startup")
 def startup_event():
     init_db()
 
+
+def send_email(to_email, password):
+    msg = MIMEMultipart()
+    msg["From"] = EMAIL_ADDRESS
+    msg["To"] = to_email
+    msg["Subject"] = "InsightPDF - Your new password"
+    msg.attach(MIMEText(f"Your new InsightPDF password is: {password}\n\nYou can change it in Settings.", "plain"))
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as server:
+            server.starttls()
+            server.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
+            server.sendmail(EMAIL_ADDRESS, to_email, msg.as_string())
+        return True
+    except Exception as e:
+        print(f"Email error: {e}")
+        return False
+
+
+# --- Models ---
 clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
 clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
 clip_model.eval()
-llm = init_chat_model("gpt-4o-mini")
+# Gemini's free tier, through its OpenAI-compatible endpoint.
+llm = ChatOpenAI(model=LLM_MODEL, base_url=LLM_BASE_URL, api_key=GEMINI_API_KEY, max_retries=2, timeout=60)
 
-#memory storage
-pdf_sessions = {}
+# session_id -> indexed PDF, oldest dropped first
+pdf_sessions = OrderedDict()
+# (ip, date) -> questions asked today without logging in
+guest_counts = {}
 
-# Embedding functions
-def embed_image(image_data):
-    if isinstance(image_data, str):
-        image = Image.open(image_data).convert("RGB")
-    else:
-        image = image_data
-    inputs = clip_processor(images=image, return_tensors="pt")
-    with torch.no_grad():
-        features = clip_model.get_image_features(**inputs)
-        features = features / features.norm(dim=-1, keepdim=True)
-        return features.squeeze().numpy()
 
-def embed_text(text):
-    inputs = clip_processor(
-        text=text,
-        return_tensors="pt",
-        padding=True,
-        truncation=True,
-        max_length=77
-    )
-    with torch.no_grad():
-        features = clip_model.get_text_features(**inputs)
-        features = features / features.norm(dim=-1, keepdim=True)
-        return features.squeeze().numpy()
+def _embed(kind, items, device):
+    clip_model.to(device)
+    out = []
+    for start in range(0, len(items), 16):
+        batch = items[start:start + 16]
+        with torch.no_grad():
+            if kind == "text":
+                inputs = clip_processor(text=batch, return_tensors="pt", padding=True, truncation=True, max_length=77)
+                features = clip_model.get_text_features(**inputs.to(device))
+            else:
+                inputs = clip_processor(images=batch, return_tensors="pt")
+                features = clip_model.get_image_features(**inputs.to(device))
+        # Transformers 5 wraps the features in an output object.
+        features = getattr(features, "pooler_output", features)
+        out.append((features / features.norm(dim=-1, keepdim=True)).cpu().numpy())
+    return np.concatenate(out)
 
+
+@gpu
+def _embed_on_gpu(kind, items):
+    return _embed(kind, items, "cuda" if torch.cuda.is_available() else "cpu")
+
+
+def embed(kind, items):
+    # Only big batches are worth a GPU request; the free GPU quota is small.
+    if len(items) > 64:
+        try:
+            return _embed_on_gpu(kind, items)
+        except Exception as e:
+            print(f"GPU embedding unavailable, using CPU: {e}")
+    return _embed(kind, items, "cpu")
+
+
+# --- Accounts ---
 @app.post("/register")
-async def register(email: str = Form(...)):
-    token = secrets.token_hex(16)
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        # Check if user exists
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
-        user = cur.fetchone()
-        if user:
-            # Update token
-            cur.execute("UPDATE users SET token = %s WHERE email = %s", (token, email))
-        else:
-            # Create user
-            cur.execute("INSERT INTO users (email, token) VALUES (%s, %s)", (email, token))
-        conn.commit()
-        
-        if send_email(email, token):
-            return JSONResponse(content={"message": "Registration successful. Check your email."}, status_code=200)
-        else:
-            return JSONResponse(content={"error": "Failed to send email."}, status_code=500)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
+def register(email: str = Form(...), password: str = Form(...)):
+    email = email.strip().lower()
+    if "@" not in email or len(email) > 255:
+        raise HTTPException(400, "Please enter a valid email.")
+    if len(password) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters.")
+    with db() as cur:
+        cur.execute(
+            "INSERT INTO users (email, token) VALUES (%s, %s) ON CONFLICT (email) DO NOTHING",
+            (email, hash_password(password)),
+        )
+        created = cur.rowcount == 1
+    if not created:
+        raise HTTPException(409, "This email is already registered.")
+    return {"message": "Registration successful. You can log in now."}
+
 
 @app.post("/login")
-async def login(email: str = Form(...), token: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("SELECT email, plan_type FROM users WHERE email = %s AND token = %s", (email, token))
+def login(email: str = Form(...), token: str = Form(...)):
+    email = email.strip().lower()
+    with db() as cur:
+        cur.execute("SELECT token, plan_type FROM users WHERE email = %s", (email,))
         user = cur.fetchone()
-        if user:
-            return JSONResponse(content={
-                "message": "Login successful",
-                "email": user[0],
-                "plan_type": user[1] or "free"
-            }, status_code=200)
-        else:
-            return JSONResponse(content={"error": "Invalid credentials"}, status_code=401)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
+    if not user or not check_password(token, user[0]):
+        raise HTTPException(401, "Invalid credentials")
+    return {
+        "message": "Login successful",
+        "email": email,
+        "plan_type": user[1] or "free",
+        "is_admin": bool(ADMIN_EMAIL) and email == ADMIN_EMAIL,
+        "access_token": make_login_token(email),
+    }
+
 
 @app.post("/update_token")
-async def update_token(email: str = Form(...), current_token: str = Form(...), new_token: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        # Verify current token
-        cur.execute("SELECT * FROM users WHERE email = %s AND token = %s", (email, current_token))
+def update_token(current_token: str = Form(...), new_token: str = Form(...), email=Depends(current_user)):
+    if len(new_token) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters.")
+    with db() as cur:
+        cur.execute("SELECT token FROM users WHERE email = %s", (email,))
         user = cur.fetchone()
-        
-        if not user:
-            return JSONResponse(content={"error": "Invalid current password"}, status_code=401)
+        if not user or not check_password(current_token, user[0]):
+            raise HTTPException(401, "Invalid current password")
+        cur.execute("UPDATE users SET token = %s WHERE email = %s", (hash_password(new_token), email))
+    return {"message": "Password updated successfully"}
 
-        # Update to new token
-        cur.execute("UPDATE users SET token = %s WHERE email = %s", (new_token, email))
-        conn.commit()
-        
-        if cur.rowcount > 0:
-            return JSONResponse(content={"message": "Password updated successfully"}, status_code=200)
-        else:
-            return JSONResponse(content={"error": "User not found"}, status_code=404)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
-
-@app.get("/admin/coupons")
-async def get_coupons():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("SELECT code, discount, is_active FROM coupons")
-        coupons = [{"code": row[0], "discount": row[1], "is_active": row[2]} for row in cur.fetchall()]
-        return JSONResponse(content={"coupons": coupons}, status_code=200)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
-
-@app.post("/admin/add_coupon")
-async def add_coupon(code: str = Form(...), discount: int = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("INSERT INTO coupons (code, discount) VALUES (%s, %s)", (code, discount))
-        conn.commit()
-        return JSONResponse(content={"message": "Coupon added successfully"}, status_code=200)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
-
-@app.post("/admin/delete_coupon")
-async def delete_coupon(code: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("DELETE FROM coupons WHERE code = %s", (code,))
-        conn.commit()
-        return JSONResponse(content={"message": "Coupon deleted successfully"}, status_code=200)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
 
 @app.post("/forgot_password")
-async def forgot_password(email: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        # Check if user exists
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
-        user = cur.fetchone()
-        
-        if not user:
-            return JSONResponse(content={"error": "User not found"}, status_code=404)
+def forgot_password(email: str = Form(...)):
+    if not (EMAIL_ADDRESS and EMAIL_PASSWORD):
+        raise HTTPException(503, "Password reset by email is not available on this site.")
+    email = email.strip().lower()
+    new_password = secrets.token_hex(16)
+    with db() as cur:
+        cur.execute("UPDATE users SET token = %s WHERE email = %s", (hash_password(new_password), email))
+        # Raising here rolls the change back, so a failed email never locks anyone out.
+        if cur.rowcount and not send_email(email, new_password):
+            raise HTTPException(500, "Failed to send email.")
+    return {"message": "If that email is registered, a new password has been sent to it."}
 
-        # Generate new token
-        new_token = secrets.token_hex(16)
-        
-        # Update token
-        cur.execute("UPDATE users SET token = %s WHERE email = %s", (new_token, email))
-        conn.commit()
-        
-        if send_email(email, new_token):
-            return JSONResponse(content={"message": "New access token sent to your email."}, status_code=200)
-        else:
-            return JSONResponse(content={"error": "Failed to send email."}, status_code=500)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
 
+# --- Admin coupons ---
+@app.get("/admin/coupons")
+def get_coupons(admin=Depends(admin_user)):
+    with db() as cur:
+        cur.execute("SELECT code, discount, is_active FROM coupons ORDER BY id")
+        return {"coupons": [{"code": c, "discount": d, "is_active": a} for c, d, a in cur.fetchall()]}
+
+
+@app.post("/admin/add_coupon")
+def add_coupon(code: str = Form(...), discount: int = Form(...), admin=Depends(admin_user)):
+    with db() as cur:
+        cur.execute(
+            "INSERT INTO coupons (code, discount) VALUES (%s, %s) ON CONFLICT (code) DO NOTHING", (code, discount)
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(409, "That coupon already exists.")
+    return {"message": "Coupon added successfully"}
+
+
+@app.post("/admin/delete_coupon")
+def delete_coupon(code: str = Form(...), admin=Depends(admin_user)):
+    with db() as cur:
+        cur.execute("DELETE FROM coupons WHERE code = %s", (code,))
+    return {"message": "Coupon deleted successfully"}
+
+
+# --- Plans ---
 @app.post("/upgrade_plan")
-async def upgrade_plan(email: str = Form(...), coupon_code: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        # Verify coupon
-        cur.execute("SELECT * FROM coupons WHERE code = %s AND is_active = TRUE", (coupon_code,))
-        coupon = cur.fetchone()
-        if not coupon:
-            return JSONResponse(content={"error": "Invalid or inactive coupon code"}, status_code=400)
-        
-        # Update user plan
+def upgrade_plan(coupon_code: str = Form(...), email=Depends(current_user)):
+    with db() as cur:
+        cur.execute("SELECT 1 FROM coupons WHERE code = %s AND is_active = TRUE", (coupon_code,))
+        if not cur.fetchone():
+            raise HTTPException(400, "Invalid or inactive coupon code")
         cur.execute("UPDATE users SET plan_type = 'pro' WHERE email = %s", (email,))
-        conn.commit()
-        
-        if cur.rowcount > 0:
-            return JSONResponse(content={"message": "Plan upgraded to Pro successfully"}, status_code=200)
-        else:
-            return JSONResponse(content={"error": "User not found"}, status_code=404)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
+    return {"message": "Plan upgraded to Pro successfully"}
 
-@app.post("/upload_pdf")
-async def upload_pdf(file: UploadFile = File(...), session_id: str = Form(...)):
-    contents = await file.read()
-    doc = fitz.open(stream=contents, filetype="pdf")
-    all_docs = []#stores text chunks and image chunks
-    all_embeddings = [] #stores CLIP and text embeeding
-    image_data_store = {} #stores base64 images
-    splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100) #breaking long text into small chunks
-    for i, page in enumerate(doc):
-        text = page.get_text()
-        if text.strip():
-            temp_doc = Document(page_content=text, metadata={"page": i, "type": "text"})
-            text_chunks = splitter.split_documents([temp_doc])
-            for chunk in text_chunks:
-                embedding = embed_text(chunk.page_content)
-                all_embeddings.append(embedding)
-                all_docs.append(chunk)
-        for img_index, img in enumerate(page.get_images(full=True)):
-            try:
-                xref = img[0]
-                base_image = doc.extract_image(xref)
-                image_bytes = base_image["image"]
-                pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-                image_id = f"page_{i}_img_{img_index}"
-                buffered = io.BytesIO()
-                pil_image.save(buffered, format="PNG")
-                img_base64 = base64.b64encode(buffered.getvalue()).decode()
-                image_data_store[image_id] = img_base64
-                embedding = embed_image(pil_image)
-                all_embeddings.append(embedding)
-                image_doc = Document(
-                    page_content=f"[Image: {image_id}]",
-                    metadata={"page": i, "type": "image", "image_id": image_id}
-                )
-                all_docs.append(image_doc)
-            except Exception as e:
-                continue
-    doc.close()
-    embeddings_array = np.array(all_embeddings)
-    vector_store = FAISS.from_embeddings(
-        text_embeddings=[(doc.page_content, emb) for doc, emb in zip(all_docs, embeddings_array)],
-        embedding=None,
-        metadatas=[doc.metadata for doc in all_docs],
-    )
-    pdf_sessions[session_id] = {
-        "vector_store": vector_store,
-        "image_data_store": image_data_store,
-        "all_docs": all_docs,
-        "pdf_bytes": contents  # Store original PDF bytes
-    }
-    return JSONResponse({"status": "success"})
 
 @app.post("/get_user_plan")
-async def get_user_plan(email: str = Form(...)):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
+def get_user_plan(email=Depends(current_user)):
+    with db() as cur:
         cur.execute("SELECT plan_type FROM users WHERE email = %s", (email,))
-        result = cur.fetchone()
-        if result:
-            return JSONResponse(content={"plan": result[0]}, status_code=200)
-        else:
-            return JSONResponse(content={"error": "User not found"}, status_code=404)
-    except Exception as e:
-        return JSONResponse(content={"error": str(e)}, status_code=500)
-    finally:
-        cur.close()
-        conn.close()
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(404, "User not found")
+    return {"plan": row[0]}
+
+
+def count_question(email, request):
+    """Enforce the daily limit for free users and guests."""
+    today = datetime.date.today()
+    if email:
+        with db() as cur:
+            cur.execute(
+                """UPDATE users
+                   SET query_count = CASE WHEN last_query_date = %s THEN query_count + 1 ELSE 1 END,
+                       last_query_date = %s
+                   WHERE email = %s
+                     AND (plan_type = 'pro' OR last_query_date IS DISTINCT FROM %s OR query_count < %s)""",
+                (today, today, email, today, FREE_DAILY_LIMIT),
+            )
+            allowed = cur.rowcount == 1
+    else:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        key = (forwarded or request.client.host, today)
+        for old in [k for k in guest_counts if k[1] != today]:
+            guest_counts.pop(old, None)
+        allowed = guest_counts.get(key, 0) < FREE_DAILY_LIMIT
+        if allowed:
+            guest_counts[key] = guest_counts.get(key, 0) + 1
+    if not allowed:
+        raise HTTPException(403, "Daily limit reached. Please upgrade to Pro.")
+
+
+# --- PDF question answering ---
+@app.post("/upload_pdf")
+def upload_pdf(file: UploadFile = File(...), session_id: str = Form(...)):
+    contents = file.file.read(MAX_PDF_BYTES + 1)
+    if len(contents) > MAX_PDF_BYTES:
+        raise HTTPException(413, "PDF is larger than 20 MB.")
+    try:
+        doc = fitz.open(stream=contents, filetype="pdf")
+    except Exception:
+        raise HTTPException(400, "This file is not a readable PDF.")
+
+    # CLIP reads at most 77 tokens, so chunks stay small enough to be embedded whole.
+    splitter = RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=50)
+    text_docs, image_docs, images, image_data_store = [], [], [], {}
+    for i, page in enumerate(doc, 1):
+        text = page.get_text()
+        if text.strip():
+            text_docs += splitter.split_documents([Document(page_content=text, metadata={"page": i, "type": "text"})])
+        for img_index, img in enumerate(page.get_images(full=True)):
+            try:
+                pil_image = Image.open(io.BytesIO(doc.extract_image(img[0])["image"])).convert("RGB")
+                pil_image.thumbnail((1024, 1024))
+                buffered = io.BytesIO()
+                pil_image.save(buffered, format="JPEG", quality=85)
+            except Exception as e:
+                print(f"Skipped an image on page {i}: {e}")
+                continue
+            image_id = f"page_{i}_img_{img_index}"
+            image_data_store[image_id] = base64.b64encode(buffered.getvalue()).decode()
+            images.append(pil_image)
+            image_docs.append(Document(
+                page_content=f"[Image: {image_id}]",
+                metadata={"page": i, "type": "image", "image_id": image_id},
+            ))
+    doc.close()
+    if not text_docs and not image_docs:
+        raise HTTPException(422, "No text or images could be read from this PDF.")
+
+    # Text and images get separate indexes: CLIP scores text-to-text far higher
+    # than text-to-image, so in one index the images are almost never retrieved.
+    def build_index(kind, docs, items):
+        if not docs:
+            return None
+        return FAISS.from_embeddings(
+            text_embeddings=[(d.page_content, v) for d, v in zip(docs, embed(kind, items))],
+            embedding=None,
+            metadatas=[d.metadata for d in docs],
+        )
+
+    pdf_sessions[session_id] = {
+        "text_store": build_index("text", text_docs, [d.page_content for d in text_docs]),
+        "image_store": build_index("image", image_docs, images),
+        "image_data_store": image_data_store,
+        "pdf_bytes": contents,
+    }
+    while len(pdf_sessions) > MAX_SESSIONS:
+        pdf_sessions.popitem(last=False)
+    return {"status": "success"}
+
 
 @app.post("/ask")
-async def ask_question(session_id: str = Form(...), question: str = Form(...), email: str = Form(None)):
-    # Check Plan Limits
-    if email:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        try:
-            cur.execute("SELECT plan_type, query_count, last_query_date FROM users WHERE email = %s", (email,))
-            user_data = cur.fetchone()
-            if user_data:
-                plan_type, query_count, last_query_date = user_data
-                today = datetime.date.today()
-                
-                if plan_type == 'free':
-                    if last_query_date != today:
-                        # Reset count for new day
-                        cur.execute("UPDATE users SET query_count = 1, last_query_date = %s WHERE email = %s", (today, email))
-                        conn.commit()
-                    elif query_count >= 5:
-                        return JSONResponse(content={"error": "Daily limit reached. Please upgrade to Pro."}, status_code=403)
-                    else:
-                        cur.execute("UPDATE users SET query_count = query_count + 1 WHERE email = %s", (email,))
-                        conn.commit()
-        except Exception as e:
-            print(f"Limit check error: {e}")
-        finally:
-            cur.close()
-            conn.close()
-
+def ask_question(request: Request, session_id: str = Form(...), question: str = Form(...), email=Depends(optional_user)):
     session = pdf_sessions.get(session_id)
     if not session:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
-    vector_store = session["vector_store"]
-    image_data_store = session["image_data_store"]
-    all_docs = session["all_docs"]
-    query_embedding = embed_text(question)
-    results = vector_store.similarity_search_by_vector(
-        embedding=query_embedding,
-        k=5
-    )
-    # Build multimodal message
-    content = []
-    content.append({
-        "type": "text",
-        "text": f"Question: {question}\n\nContext:\n"
-    })
-    text_docs = [doc for doc in results if doc.metadata.get("type") == "text"]
-    image_docs = [doc for doc in results if doc.metadata.get("type") == "image"]
-    if text_docs:
-        text_context = "\n\n".join([
-            f"[Page {doc.metadata['page']}]: {doc.page_content}" for doc in text_docs
-        ])
-        content.append({
-            "type": "text",
-            "text": f"Text excerpts:\n{text_context}\n"
-        })
-    for doc in image_docs:
-        image_id = doc.metadata.get("image_id")
-        if image_id and image_id in image_data_store:
-            content.append({
-                "type": "text",
-                "text": f"\n[Image from page {doc.metadata['page']}]:\n"
-            })
-            content.append({
-                "type": "image_url",
-                "image_url": {
-                    "url": f"data:image/png;base64,{image_data_store[image_id]}"
-                }
-            })
-    content.append({
-        "type": "text",
-        "text": "\n\nPlease answer the question based on the provided text and images."
-    })
-    message = HumanMessage(content=content)
-    response = llm.invoke([message])
-    return JSONResponse({"answer": response.content})
+        raise HTTPException(404, "This PDF is no longer loaded. Please upload it again.")
+    count_question(email, request)
 
-@app.get("/")
-def root():
+    query = embed("text", [question])[0]
+    found = []
+    for store, k in ((session["text_store"], 6), (session["image_store"], 2)):
+        if store:
+            found += store.similarity_search_by_vector(embedding=query, k=k)
+
+    content = [{"type": "text", "text": f"Question: {question}\n\nContext from the PDF:"}]
+    for doc in found:
+        page = doc.metadata["page"]
+        if doc.metadata["type"] == "text":
+            content.append({"type": "text", "text": f"[Page {page}]: {doc.page_content}"})
+        else:
+            image = session["image_data_store"][doc.metadata["image_id"]]
+            content.append({"type": "text", "text": f"[Image from page {page}]:"})
+            content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image}"}})
+    content.append({
+        "type": "text",
+        "text": "Answer the question using only the text and images above. If they don't contain the answer, say so.",
+    })
+    try:
+        answer = llm.invoke([HumanMessage(content=content)]).text
+    except openai.RateLimitError:
+        raise HTTPException(503, "The free AI quota is used up for now. Please try again later.")
+    except openai.OpenAIError as e:
+        print(f"LLM error: {e}")
+        raise HTTPException(502, "The AI service could not answer. Please try again.")
+    return {"answer": answer}
+
+
+@app.get("/health")
+def health():
     return {"status": "API running"}
 
+
 @app.post("/export_chat_pdf")
-async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...), pdf_base64: str = Form(None)):
+def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...), pdf: UploadFile = File(None)):
     """Export original PDF pages followed by Q&A in a single PDF"""
     try:
         # Parse messages
@@ -492,6 +510,8 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
         pdf_bytes = None
         if session and "pdf_bytes" in session:
             pdf_bytes = session["pdf_bytes"]
+        elif pdf:
+            pdf_bytes = pdf.file.read()
         
         # Create output PDF
         output_pdf = fitz.open()
@@ -532,9 +552,9 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
             'QuestionLabel',
             parent=styles['Normal'],
             fontSize=10,
-            textColor=HexColor('#fff'),
+            textColor=HexColor('#ffffff'),
             fontName='Helvetica-Bold',
-            backgroundColor=HexColor('#3b82f6'),
+            backColor=HexColor('#3b82f6'),
             borderPadding=6
         )
         
@@ -542,9 +562,9 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
             'AnswerLabel',
             parent=styles['Normal'],
             fontSize=10,
-            textColor=HexColor('#fff'),
+            textColor=HexColor('#ffffff'),
             fontName='Helvetica-Bold',
-            backgroundColor=HexColor('#10b981'),
+            backColor=HexColor('#10b981'),
             borderPadding=6
         )
         
@@ -558,7 +578,7 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
         )
         
         # Add Q&A section header
-        story.append(Paragraph("💬 Questions & Answers", section_style))
+        story.append(Paragraph("Questions &amp; Answers", section_style))
         story.append(Spacer(1, 0.15*inch))
         
         # Add chat messages
@@ -568,13 +588,13 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
                 story.append(Paragraph('<b>Q:</b>', question_label_style))
                 story.append(Spacer(1, 0.08*inch))
                 # Question text
-                story.append(Paragraph(msg['text'], content_style))
+                story.append(Paragraph(escape(msg['text']).replace('\n', '<br/>'), content_style))
             else:
                 # Answer label
                 story.append(Paragraph('<b>A:</b>', answer_label_style))
                 story.append(Spacer(1, 0.08*inch))
                 # Answer text
-                story.append(Paragraph(msg['text'], content_style))
+                story.append(Paragraph(escape(msg['text']).replace('\n', '<br/>'), content_style))
             
             story.append(Spacer(1, 0.2*inch))
         
@@ -604,4 +624,16 @@ async def export_chat_pdf(session_id: str = Form(...), messages: str = Form(...)
         print(f"Export error: {e}")
         import traceback
         traceback.print_exc()
-        return JSONResponse({"error": str(e)}, status_code=500)
+        return JSONResponse({"error": "Failed to export the chat."}, status_code=500)
+
+
+# --- React frontend, when it has been built (see README) ---
+FRONTEND = Path(__file__).parent / "frontend" / "build"
+if FRONTEND.is_dir():
+    app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="frontend-static")
+
+    def frontend_page():
+        return FileResponse(FRONTEND / "index.html")
+
+    for _path in ("/", "/login", "/register", "/chat", "/pricing", "/payment", "/admin", "/settings", "/forgot-password"):
+        app.get(_path, include_in_schema=False)(frontend_page)

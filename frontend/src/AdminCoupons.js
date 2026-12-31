@@ -14,7 +14,7 @@ function AdminCoupons() {
 
   const fetchCoupons = async () => {
     try {
-      const res = await axios.get(${API_URL}/admin/coupons");
+      const res = await axios.get(`${API_URL}/admin/coupons`);
       setCoupons(res.data.coupons);
     } catch (err) {
       console.error("Failed to fetch coupons");
@@ -28,12 +28,12 @@ function AdminCoupons() {
       const formData = new FormData();
       formData.append("code", newCode);
       formData.append("discount", newDiscount);
-      await axios.post(${API_URL}/admin/add_coupon", formData);
+      await axios.post(`${API_URL}/admin/add_coupon`, formData);
       setNewCode("");
       setNewDiscount("");
       fetchCoupons();
     } catch (err) {
-      setError("Failed to add coupon");
+      setError((err.response && err.response.data && err.response.data.error) || "Failed to add coupon");
     }
   };
 
@@ -41,7 +41,7 @@ function AdminCoupons() {
     try {
       const formData = new FormData();
       formData.append("code", code);
-      await axios.post(${API_URL}/admin/delete_coupon", formData);
+      await axios.post(`${API_URL}/admin/delete_coupon`, formData);
       fetchCoupons();
     } catch (err) {
       console.error("Failed to delete coupon");

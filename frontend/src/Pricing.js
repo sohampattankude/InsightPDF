@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_URL from "./config";
 import "./Pricing.css";
 import { ReactComponent as Logo } from './logo.svg';
-import API_URL from "./config";
 
 function Pricing({ userEmail, darkMode }) {
   const navigate = useNavigate();
@@ -26,9 +26,7 @@ function Pricing({ userEmail, darkMode }) {
 
   const fetchUserPlan = async () => {
     try {
-      const formData = new FormData();
-      formData.append("email", userEmail);
-      const res = await axios.post(${API_URL}/get_user_plan", formData);
+      const res = await axios.post(`${API_URL}/get_user_plan`);
       setCurrentPlan(res.data.plan);
     } catch (err) {
       console.error("Failed to fetch plan");

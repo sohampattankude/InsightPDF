@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_URL from "./config";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Settings.css";
-import API_URL from "./config";
 
 function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
   const navigate = useNavigate();
@@ -25,10 +25,9 @@ function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
 
     try {
       const formData = new FormData();
-      formData.append("email", userEmail);
       formData.append("current_token", currentToken);
       formData.append("new_token", newToken);
-      await axios.post(${API_URL}/update_token", formData);
+      await axios.post(`${API_URL}/update_token`, formData);
       setMessage("Password updated successfully.");
       setCurrentToken("");
       setNewToken("");
@@ -112,7 +111,7 @@ function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
             <label>Current Password</label>
             <input
               type="password"
-              placeholder="Enter current access token"
+              placeholder="Enter current password"
               value={currentToken}
               onChange={(e) => setCurrentToken(e.target.value)}
             />
@@ -122,7 +121,7 @@ function Settings({ userEmail, onClose, onLogout, darkMode, onToggleTheme }) {
             <label>New Password</label>
             <input
               type="password"
-              placeholder="Enter new access token"
+              placeholder="At least 8 characters"
               value={newToken}
               onChange={(e) => setNewToken(e.target.value)}
             />

@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_URL from "./config";
 import { ReactComponent as Logo } from "./logo.svg";
 import "./Auth.css";
-import API_URL from "./config";
 
 function Login({ onLogin, darkMode }) {
   const navigate = useNavigate();
@@ -15,7 +15,7 @@ function Login({ onLogin, darkMode }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !token) {
-      setError("Please enter both email and access token.");
+      setError("Please enter both email and password.");
       return;
     }
     setError("");
@@ -25,11 +25,11 @@ function Login({ onLogin, darkMode }) {
       const formData = new FormData();
       formData.append("email", email);
       formData.append("token", token);
-      const response = await axios.post(${API_URL}/login", formData);
+      const response = await axios.post(`${API_URL}/login`, formData);
       const planType = response.data.plan_type || "free";
-      onLogin(email, planType);
+      onLogin(response.data.email, planType, response.data.is_admin, response.data.access_token);
     } catch (err) {
-      setError("Invalid email or access token.");
+      setError("Invalid email or password.");
     } finally {
       setLoading(false);
     }
@@ -67,10 +67,10 @@ function Login({ onLogin, darkMode }) {
         </div>
         
         <div className="auth-input-group">
-          <label>Access Token</label>
+          <label>Password</label>
           <input
             type="password"
-            placeholder="Enter your access token"
+            placeholder="Enter your password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
           />
