@@ -66,7 +66,7 @@ function App() {
   };
 
   React.useEffect(() => {
-    const newSessionId = Math.random().toString(36).substring(2, 15);
+    const newSessionId = window.crypto.randomUUID();
     setSessionId(newSessionId);
   }, []);
 
@@ -106,13 +106,13 @@ function App() {
     setIsPro(false);
     setPdfFile(null);
     setCurrentChatId(null);
-    setSessionId(Math.random().toString(36).substring(2, 15));
+    setSessionId(window.crypto.randomUUID());
     navigate("/login");
   };
 
   const handleNewChat = () => {
     const newChatId = `chat_${Date.now()}`;
-    const newSessionId = Math.random().toString(36).substring(2, 15);
+    const newSessionId = window.crypto.randomUUID();
     const chats = JSON.parse(localStorage.getItem('chats') || '[]');
     const newChat = {
       id: newChatId,
