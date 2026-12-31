@@ -620,6 +620,12 @@ def health():
     return {"status": "API running"}
 
 
+def format_answer(text):
+    """Turn the Markdown that answers use (**bold** and "* " bullets) into ReportLab markup."""
+    text = re.sub(r"^(\s*)[*-] +", "\\1\u2022 ", escape(text), flags=re.M)
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text).replace("\n", "<br/>")
+
+
 @app.post("/export_chat_pdf")
 def export_chat_pdf(request: Request, session_id: str = Form(...), messages: str = Form(...), pdf: UploadFile = File(None), email=Depends(current_user)):
     """Export original PDF pages followed by Q&A in a single PDF"""
@@ -718,7 +724,7 @@ def export_chat_pdf(request: Request, session_id: str = Form(...), messages: str
                 story.append(Paragraph('<b>A:</b>', answer_label_style))
                 story.append(Spacer(1, 0.08*inch))
                 # Answer text
-                story.append(Paragraph(escape(msg['text']).replace('\n', '<br/>'), content_style))
+                story.append(Paragraph(format_answer(msg['text']), content_style))
             
             story.append(Spacer(1, 0.2*inch))
         

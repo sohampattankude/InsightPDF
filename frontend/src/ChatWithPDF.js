@@ -8,6 +8,14 @@ import './ChatWithPDFModal.css';
 import axios from 'axios';
 import API_URL from './config';
 
+// Answers use a little Markdown: show **bold** as bold and "* " lines as bullets.
+function formatAnswer(text) {
+  return text
+    .replace(/^(\s*)[*-] +/gm, "$1• ")
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+}
+
 function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewChat, onDeleteChat, isPro = false, darkMode = false }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -219,7 +227,7 @@ function ChatWithPDF({ userEmail, onLogout, currentChatId, onSelectChat, onNewCh
                     )}
                     <div className="message-bubble">
                       <div className="message-content">
-                        {msg.text}
+                        {msg.sender === 'bot' ? formatAnswer(msg.text) : msg.text}
                       </div>
                       <div className="message-time">
                         {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
