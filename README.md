@@ -49,5 +49,5 @@ npm start
 ## Security
 
 - Secrets come from environment variables only (see `.env.example`); passwords are stored as scrypt hashes.
-- Admin routes need the admin login. Logins, sign-ups, uploads and questions are rate limited.
+- Admin routes need the admin login. Logins, sign-ups, uploads and questions are rate limited, and using the app needs an account.
 - Only listed paths are reachable, with a content security policy and upload size limits.

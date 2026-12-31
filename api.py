@@ -97,7 +97,6 @@ if ADMIN_PASSWORD and len(ADMIN_PASSWORD) < 12:
     raise ValueError("ADMIN_PASSWORD must be at least 12 characters.")
 
 FREE_DAILY_LIMIT = 5
-GUEST_TOTAL_LIMIT = 50  # all guests together, so bots can't use up the free AI quota
 LOGIN_TTL = 7 * 24 * 3600
 MAX_PDF_BYTES = 20 * 1024 * 1024
 MAX_SESSIONS = 30
@@ -222,10 +221,10 @@ def make_login_token(email, password_hash):
     return f"{payload}.{sign(payload)}"
 
 
-def optional_user(authorization: str = Header(None)):
-    """Email of the logged-in user, or None for a guest."""
+def current_user(authorization: str = Header(None)):
+    """Email of the logged-in user."""
     if not authorization or not authorization.startswith("Bearer "):
-        return None
+        raise HTTPException(401, "Please log in first.")
     payload, _, signature = authorization[7:].partition(".")
     if not hmac.compare_digest(sign(payload).encode(), signature.encode()):
         raise HTTPException(401, "Please log in again.")
@@ -238,12 +237,6 @@ def optional_user(authorization: str = Header(None)):
     if not user or fingerprint(user[0]) != data["pw"]:
         raise HTTPException(401, "Please log in again.")
     return data["email"]
-
-
-def current_user(email=Depends(optional_user)):
-    if not email:
-        raise HTTPException(401, "Please log in first.")
-    return email
 
 
 def admin_user(email=Depends(current_user)):
@@ -500,33 +493,29 @@ def get_user_plan(email=Depends(current_user)):
     return {"plan": row[0]}
 
 
-def count_question(email, request):
-    """Enforce the daily limit for free users and guests."""
+def count_question(email):
+    """Enforce the daily limit for free users."""
     today = datetime.date.today()
-    if email:
-        with db() as cur:
-            cur.execute(
-                """UPDATE users
-                   SET query_count = CASE WHEN last_query_date = %s THEN query_count + 1 ELSE 1 END,
-                       last_query_date = %s
-                   WHERE email = %s
-                     AND (plan_type = 'pro' OR last_query_date IS DISTINCT FROM %s OR query_count < %s)""",
-                (today, today, email, today, FREE_DAILY_LIMIT),
-            )
-            allowed = cur.rowcount == 1
-    else:
-        message = "The daily limit for guests is reached. Please log in to ask more."
-        limit(("guest", client_ip(request)), FREE_DAILY_LIMIT, 86400, message)
-        limit("guests", GUEST_TOTAL_LIMIT, 86400, message)
-        allowed = True
+    with db() as cur:
+        cur.execute(
+            """UPDATE users
+               SET query_count = CASE WHEN last_query_date = %s THEN query_count + 1 ELSE 1 END,
+                   last_query_date = %s
+               WHERE email = %s
+                 AND (plan_type = 'pro' OR last_query_date IS DISTINCT FROM %s OR query_count < %s)""",
+            (today, today, email, today, FREE_DAILY_LIMIT),
+        )
+        allowed = cur.rowcount == 1
     if not allowed:
         raise HTTPException(403, "Daily limit reached. Please upgrade to Pro.")
 
 
 # --- PDF question answering ---
 @app.post("/upload_pdf")
-def upload_pdf(request: Request, file: UploadFile = File(...), session_id: str = Form(..., min_length=8, max_length=64)):
+def upload_pdf(request: Request, file: UploadFile = File(...), session_id: str = Form(..., min_length=8, max_length=64), email=Depends(current_user)):
     limit(("upload", client_ip(request)), 20, 3600)
+    if session_id in pdf_sessions and pdf_sessions[session_id]["owner"] != email:
+        raise HTTPException(403, "This session belongs to another account.")
     contents = file.file.read(MAX_PDF_BYTES + 1)
     if len(contents) > MAX_PDF_BYTES:
         raise HTTPException(413, "PDF is larger than 20 MB.")
@@ -578,6 +567,7 @@ def upload_pdf(request: Request, file: UploadFile = File(...), session_id: str =
         )
 
     pdf_sessions[session_id] = {
+        "owner": email,
         "text_store": build_index("text", text_docs, [d.page_content for d in text_docs]),
         "image_store": build_index("image", image_docs, images),
         "image_data_store": image_data_store,
@@ -589,11 +579,11 @@ def upload_pdf(request: Request, file: UploadFile = File(...), session_id: str =
 
 
 @app.post("/ask")
-def ask_question(request: Request, session_id: str = Form(...), question: str = Form(..., max_length=2000), email=Depends(optional_user)):
+def ask_question(session_id: str = Form(...), question: str = Form(..., max_length=2000), email=Depends(current_user)):
     session = pdf_sessions.get(session_id)
-    if not session:
+    if not session or session["owner"] != email:
         raise HTTPException(404, "This PDF is no longer loaded. Please upload it again.")
-    count_question(email, request)
+    count_question(email)
 
     query = embed("text", [question])[0]
     found = []
@@ -631,7 +621,7 @@ def health():
 
 
 @app.post("/export_chat_pdf")
-def export_chat_pdf(request: Request, session_id: str = Form(...), messages: str = Form(...), pdf: UploadFile = File(None)):
+def export_chat_pdf(request: Request, session_id: str = Form(...), messages: str = Form(...), pdf: UploadFile = File(None), email=Depends(current_user)):
     """Export original PDF pages followed by Q&A in a single PDF"""
     limit(("export", client_ip(request)), 30, 3600)
     session_id_safe = re.sub(r"[^A-Za-z0-9_-]", "", session_id)[:64]
@@ -642,7 +632,7 @@ def export_chat_pdf(request: Request, session_id: str = Form(...), messages: str
         # Get original PDF from session
         session = pdf_sessions.get(session_id)
         pdf_bytes = None
-        if session and "pdf_bytes" in session:
+        if session and session["owner"] == email:
             pdf_bytes = session["pdf_bytes"]
         elif pdf:
             pdf_bytes = pdf.file.read(MAX_PDF_BYTES)

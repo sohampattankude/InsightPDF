@@ -307,11 +307,22 @@ const handlePdfChange = (input) => {
                   <p className="hero-subtitle">Upload your PDF documents and get instant AI-powered insights, summaries, and answers to your questions.</p>
                 </div>
                 <div className="upload-card">
-                  <FileUploadBox
-                    onFileSelect={handlePdfChange}
-                    uploading={uploading}
-                  />
-                  {pdfFile && (
+                  {loggedIn ? (
+                    <FileUploadBox
+                      onFileSelect={handlePdfChange}
+                      uploading={uploading}
+                    />
+                  ) : (
+                    <div className="login-required">
+                      <h3>Log in to upload a PDF</h3>
+                      <p>You need a free account to upload documents and ask questions.</p>
+                      <div className="login-required-actions">
+                        <button className="upload-btn" onClick={() => navigate('/login')}>Log In</button>
+                        <button className="upload-btn" onClick={() => navigate('/register')}>Create Account</button>
+                      </div>
+                    </div>
+                  )}
+                  {loggedIn && pdfFile && (
                     <div className="upload-action">
                       <button
                         className="upload-btn"
@@ -419,7 +430,7 @@ const handlePdfChange = (input) => {
       />
       <Route
         path="/chat"
-        element={<ChatWithPDF 
+        element={!loggedIn ? <Login onLogin={handleLogin} darkMode={darkMode} /> : <ChatWithPDF 
           userEmail={userEmail} 
           onLogout={handleLogout}
           currentChatId={currentChatId}
